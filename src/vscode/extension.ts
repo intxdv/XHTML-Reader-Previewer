@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { sanitizeXhtml, extractElementById } from '../core/xhtml';
+import { sanitizeXhtml, extractElementById, findSourceLocation } from '../core/xhtml';
 import { readerShell, ReaderNavInfo } from '../core/reader-shell';
 import { locateEpubContainer, parseContainerXml, parseOpfXml, loadEpubToc, EpubPackage, ResourceUri } from '../core/epub';
 
@@ -460,6 +460,46 @@ async function attachReaderToWebview(
       }
       return;
     }
+
+    if (isJumpToSourceMessage(message)) {
+      if (archiveCacheDir || ext === '.epub') {
+        void vscode.window.showInformationMessage(
+          'Berkas ini adalah arsip .epub terkompresi. Fitur Jump-to-Source aktif untuk berkas naskah (.xhtml/.html) atau folder proyek EPUB terbuka.'
+        );
+        return;
+      }
+
+      void (async () => {
+        try {
+          const doc = await vscode.workspace.openTextDocument(currentSource);
+          const content = doc.getText();
+          const loc = findSourceLocation(content, {
+            targetId: message.targetId,
+            textSnippet: message.textSnippet,
+            tagName: message.tagName
+          });
+
+          const targetColumn = panel.viewColumn === vscode.ViewColumn.One
+            ? vscode.ViewColumn.Beside
+            : (panel.viewColumn ? vscode.ViewColumn.One : vscode.ViewColumn.Active);
+
+          const editor = await vscode.window.showTextDocument(doc, {
+            viewColumn: targetColumn,
+            preserveFocus: false
+          });
+
+          if (loc) {
+            const startPos = doc.positionAt(loc.index);
+            const endPos = doc.positionAt(loc.index + loc.length);
+            editor.selection = new vscode.Selection(startPos, endPos);
+            editor.revealRange(new vscode.Range(startPos, endPos), vscode.TextEditorRevealType.InCenter);
+          }
+        } catch (err) {
+          void vscode.window.showErrorMessage(`Gagal membuka berkas sumber: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      })();
+      return;
+    }
   });
 
   const watcherChanges = [
@@ -586,6 +626,19 @@ function isSaveReadingPositionMessage(message: unknown): message is {
     && (message as { type?: unknown }).type === 'saveReadingPosition'
     && typeof (message as { scrollRatio?: unknown }).scrollRatio === 'number'
     && typeof (message as { scrollY?: unknown }).scrollY === 'number';
+}
+
+interface JumpToSourceMessage {
+  type: 'jumpToSource';
+  targetId?: string;
+  tagName?: string;
+  textSnippet?: string;
+}
+
+function isJumpToSourceMessage(message: unknown): message is JumpToSourceMessage {
+  return typeof message === 'object'
+    && message !== null
+    && ((message as { type?: unknown }).type === 'jumpToSource' || (message as { command?: unknown }).command === 'jumpToSource');
 }
 
 function resolveChapterLink(
