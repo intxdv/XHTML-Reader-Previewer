@@ -109,3 +109,129 @@ function extractTagAndContent(xhtml: string, startIndex: number, tagName: string
   }
   return undefined;
 }
+
+export interface SourceLocationQuery {
+  targetId?: string;
+  textSnippet?: string;
+  tagName?: string;
+}
+
+export interface SourceLocation {
+  line: number;
+  character: number;
+  length: number;
+  index: number;
+}
+
+export function indexToLineAndColumn(content: string, index: number): { line: number; character: number } {
+  const safeIndex = Math.max(0, Math.min(index, content.length));
+  let line = 0;
+  let lastNewline = -1;
+
+  for (let i = 0; i < safeIndex; i++) {
+    if (content.charCodeAt(i) === 10) { // '\n'
+      line++;
+      lastNewline = i;
+    }
+  }
+
+  const character = safeIndex - (lastNewline + 1);
+  return { line, character };
+}
+
+export function findSourceLocation(content: string, query: SourceLocationQuery): SourceLocation | undefined {
+  if (!content) return undefined;
+
+  // 1. Prioritas 1: Pencarian berdasarkan ID elemen
+  if (query.targetId && query.targetId.trim()) {
+    const targetId = query.targetId.trim();
+    const decodedId = decodeURIComponent(targetId);
+    const idRegexStr = `(?:id|name)=["'](?:${escapeRegex(targetId)}|${escapeRegex(decodedId)})["']`;
+    const pattern = new RegExp(idRegexStr, 'i');
+    const match = pattern.exec(content);
+    if (match) {
+      const index = match.index;
+      const { line, character } = indexToLineAndColumn(content, index);
+      return {
+        line,
+        character,
+        length: match[0].length,
+        index
+      };
+    }
+  }
+
+  // 2. Prioritas 2: Pencarian berdasarkan Text Snippet
+  if (query.textSnippet && query.textSnippet.trim()) {
+    const rawSnippet = query.textSnippet.trim();
+    
+    // 2a. Direct exact substring match
+    const exactIndex = content.indexOf(rawSnippet);
+    if (exactIndex !== -1) {
+      const { line, character } = indexToLineAndColumn(content, exactIndex);
+      return {
+        line,
+        character,
+        length: rawSnippet.length,
+        index: exactIndex
+      };
+    }
+
+    // 2b. Coba substring 30 karakter pertama jika snippet panjang
+    if (rawSnippet.length > 30) {
+      const subSnippet = rawSnippet.slice(0, 30).trim();
+      const subIndex = content.indexOf(subSnippet);
+      if (subIndex !== -1) {
+        const { line, character } = indexToLineAndColumn(content, subIndex);
+        return {
+          line,
+          character,
+          length: subSnippet.length,
+          index: subIndex
+        };
+      }
+    }
+
+    // 2c. Fuzzy: toleran spasi, entitas HTML, dan tag inline di antara kata
+    const words = rawSnippet.split(/\s+/).filter(Boolean).slice(0, 6);
+    if (words.length > 0) {
+      const escapedWords = words.map((w) => escapeRegex(w));
+      const fuzzyPatternStr = escapedWords.join('(?:\\s+|&[a-zA-Z0-9#]+;|<[^>]+>)*');
+      try {
+        const fuzzyRegex = new RegExp(fuzzyPatternStr, 'i');
+        const fuzzyMatch = fuzzyRegex.exec(content);
+        if (fuzzyMatch) {
+          const index = fuzzyMatch.index;
+          const { line, character } = indexToLineAndColumn(content, index);
+          return {
+            line,
+            character,
+            length: fuzzyMatch[0].length,
+            index
+          };
+        }
+      } catch {
+        // Fallback jika konstruksi regex bermasalah
+      }
+    }
+  }
+
+  // 3. Prioritas 3: Tag name fallback
+  if (query.tagName && query.tagName.trim()) {
+    const tagPattern = new RegExp(`<${escapeRegex(query.tagName.trim())}\\b`, 'i');
+    const tagMatch = tagPattern.exec(content);
+    if (tagMatch) {
+      const index = tagMatch.index;
+      const { line, character } = indexToLineAndColumn(content, index);
+      return {
+        line,
+        character,
+        length: tagMatch[0].length,
+        index
+      };
+    }
+  }
+
+  return undefined;
+}
+
