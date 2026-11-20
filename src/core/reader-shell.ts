@@ -88,6 +88,7 @@ const PHOSPHOR = {
   bookmarkSimple: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.76,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32Zm0,177.57-51.76-32.35a8,8,0,0,0-8.48,0L72,209.57V48H184Z"/></svg>`,
   arrowUUpLeft: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="20" aria-hidden="true"><polyline points="80 56 32 104 80 152"/><path d="M224,200a96,96,0,0,0-96-96H32"/></svg>`,
   folderOpen: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M246.6,110.87l-24,80A16,16,0,0,1,207.25,202H40a14,14,0,0,1-14-14V64A14,14,0,0,1,40,50H93.33a14,14,0,0,1,9.9,4.1L128,79H208a14,14,0,0,1,14,14v8a6,6,0,0,1-12,0V93a2,2,0,0,0-2-2H124.69a6,6,0,0,1-4.24-1.76L95.76,64.55A2,2,0,0,0,93.33,62H40a2,2,0,0,0-2,2V180.4L58.07,120.2A16,16,0,0,1,73.41,108H240a6,6,0,0,1,6.6,2.87ZM207.25,190l24-80H73.41l-24,80Z"/></svg>`,
+  code: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><polyline points="64 88 16 128 64 168"/><polyline points="192 88 240 128 192 168"/><line x1="160" y1="40" x2="96" y2="216"/></svg>`,
   x: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="14" height="14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="20" aria-hidden="true"><line x1="200" y1="56" x2="56" y2="200"/><line x1="200" y1="200" x2="56" y2="56"/></svg>`
 };
 
@@ -391,6 +392,33 @@ export function readerShell(
     #toolbar button:disabled {
       opacity: 0.22;
       cursor: default;
+    }
+    #toolbar button.active {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+    body.inspect-mode {
+      cursor: crosshair !important;
+    }
+    body.inspect-mode #viewer p:hover,
+    body.inspect-mode #viewer h1:hover,
+    body.inspect-mode #viewer h2:hover,
+    body.inspect-mode #viewer h3:hover,
+    body.inspect-mode #viewer h4:hover,
+    body.inspect-mode #viewer h5:hover,
+    body.inspect-mode #viewer h6:hover,
+    body.inspect-mode #viewer li:hover,
+    body.inspect-mode #viewer blockquote:hover,
+    body.inspect-mode #viewer dd:hover,
+    body.inspect-mode #viewer dt:hover,
+    .reader-inspect-hover {
+      outline: 2px dashed #0284c7 !important;
+      outline-offset: 3px !important;
+      background-color: rgba(2, 132, 199, 0.08) !important;
+      border-radius: 4px !important;
+      cursor: pointer !important;
+      transition: background-color 0.1s ease, outline-color 0.1s ease;
     }
     .nav-arrow-btn {
       width: 1.7rem !important;
@@ -1212,6 +1240,11 @@ export function readerShell(
     .light #toolbar button:active:not(:disabled) {
       background: rgba(0, 0, 0, 0.12);
     }
+    .light #toolbar button.active {
+      color: #0284c7;
+      background: rgba(2, 132, 199, 0.12);
+      border-color: rgba(2, 132, 199, 0.3);
+    }
     .light button {
       background: #e2e8f0;
       color: #172033;
@@ -1304,6 +1337,11 @@ export function readerShell(
     }
     .sepia #toolbar button:active:not(:disabled) {
       background: rgba(95, 75, 50, 0.16);
+    }
+    .sepia #toolbar button.active {
+      color: #935610;
+      background: rgba(147, 86, 16, 0.14);
+      border-color: rgba(147, 86, 16, 0.3);
     }
     .sepia button {
       background: #ebd8b5;
@@ -1416,6 +1454,7 @@ export function readerShell(
     </div>
 
     <div class="toolbar-right">
+      <button type="button" data-action="toggle-inspect" id="inspect-btn" class="icon-btn" aria-label="Inspect to Source" title="Inspect / Jump to Source in Editor (Shortcut: Alt+Click on any text, or I)">${PHOSPHOR.code}</button>
       <button type="button" data-action="mode" id="mode-btn" class="icon-btn" aria-label="Reading Mode" title="Reading Mode: ${prefs.readerMode === 'paginated' ? 'Paginated (Click to switch to Continuous Scroll)' : 'Continuous Scroll (Click to switch to Paginated)'}">${prefs.readerMode === 'paginated' ? PHOSPHOR.bookOpen : PHOSPHOR.arrowsOutLineVertical}</button>
       <button type="button" data-action="toggle-settings" id="settings-btn" class="icon-btn" aria-label="Reader settings" title="Settings (Keyboard: S)">${PHOSPHOR.slidersHorizontal}</button>
     </div>
@@ -1606,10 +1645,44 @@ export function readerShell(
     const toolbarSensor = document.getElementById('toolbar-hover-sensor');
     const settingsPopover = document.getElementById('settings-popover');
     const settingsBtn = document.getElementById('settings-btn');
+    const inspectBtn = document.getElementById('inspect-btn');
 
     let isPaginated = ${prefs.readerMode === 'paginated'};
     let currentPage = 1;
     let totalPages = 1;
+
+    function toggleInspectMode(forceState) {
+      const active = typeof forceState === 'boolean'
+        ? forceState
+        : !document.body.classList.contains('inspect-mode');
+      if (active) {
+        document.body.classList.add('inspect-mode');
+        if (inspectBtn) inspectBtn.classList.add('active');
+      } else {
+        document.body.classList.remove('inspect-mode');
+        if (inspectBtn) inspectBtn.classList.remove('active');
+      }
+    }
+
+    function triggerJumpToSource(targetElem) {
+      if (!targetElem) return;
+      const textElem = targetElem.closest('p, h1, h2, h3, h4, h5, h6, li, blockquote, dd, dt') || targetElem;
+      const targetId = textElem.id || (textElem.getAttribute && textElem.getAttribute('id')) || '';
+      const tagName = textElem.tagName ? textElem.tagName.toLowerCase() : '';
+      const textContent = textElem.textContent ? textElem.textContent.trim() : '';
+      const textSnippet = textContent.slice(0, 80);
+
+      // Flash visual outline
+      textElem.classList.add('reader-inspect-hover');
+      setTimeout(() => textElem.classList.remove('reader-inspect-hover'), 650);
+
+      vscode.postMessage({
+        type: 'jumpToSource',
+        targetId: targetId || undefined,
+        tagName: tagName || undefined,
+        textSnippet: textSnippet || undefined
+      });
+    }
 
     function getColumnMetrics() {
       if (!contentEl) return { width: 0, gap: 0, step: 0 };
@@ -2390,6 +2463,9 @@ export function readerShell(
       if (action === 'toggle-toc') {
         toggleToc();
       }
+      if (action === 'toggle-inspect') {
+        toggleInspectMode();
+      }
       if (action === 'toggle-settings') {
         toggleSettings();
       }
@@ -2585,6 +2661,22 @@ export function readerShell(
         toggleToolbar();
       }
     });
+
+    // Jump to source click handler (Alt+Click or Inspect mode)
+    document.addEventListener('click', (event) => {
+      const isInspectActive = document.body.classList.contains('inspect-mode');
+      if (event.altKey || isInspectActive) {
+        if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover')) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        triggerJumpToSource(event.target);
+        if (isInspectActive) {
+          toggleInspectMode(false);
+        }
+      }
+    }, true);
 
     // Reading area click to toggle toolbar
     document.addEventListener('click', (event) => {
@@ -2785,6 +2877,10 @@ export function readerShell(
     // Keyboard shortcuts
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
+        if (document.body.classList.contains('inspect-mode')) {
+          toggleInspectMode(false);
+          return;
+        }
         if (settingsPopover && !settingsPopover.hidden) {
           toggleSettings(false);
           return;
@@ -2794,6 +2890,11 @@ export function readerShell(
           return;
         }
         hidePopover();
+      }
+      if (event.key === 'i' || event.key === 'I') {
+        if (document.activeElement !== tocSearch && (!document.activeElement || !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName))) {
+          toggleInspectMode();
+        }
       }
       if (event.key === 'h' || event.key === 'H') {
         if (document.activeElement !== tocSearch) {
