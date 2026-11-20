@@ -62,14 +62,27 @@ Skill ini dipanggil dengan slash command `/run-task` disertai mention file task 
 > **Agent WAJIB BERTINDAK SEBAGAI VERIFIER KETAT**:
 > 1. Agent **DILARANG** menganggap task selesai atau langsung mengarsipkannya sebelum SELURUH poin checklist dijawab/dikonfirmasi secara eksplisit oleh developer.
 > 2. Poin sistem/kode (build, lint, console error) diverifikasi sendiri oleh Agent dengan bukti output perintah.
-> 3. Poin visual/interaksi/feeling **WAJIB DITANYAKAN SATU PER SATU ATAU DALAM DAFTAR NOMOR** kepada developer:
->    > *"Berikut poin verifikasi untuk task ini. Mohon konfirmasi apakah semuanya sudah sesuai di layarmu:*
->    > 1. *[Poin A]: Apakah ... sudah berfungsi normal?*
->    > 2. *[Poin B]: Apakah tampilan ... sudah rapi tanpa kendala?*
->    > 3. *[Poin C]: Apakah ...?"*
-> 4. Jika developer hanya merespons sebagian atau mengalihkan topik ke hal lain, Agent **WAJIB MENAGIH** poin yang belum terjawab:
+> 3. **Petunjuk Pengujian Lengkap & Praktis (Testing Guidance)**:
+>    Sebelum menagih konfirmasi, Agent **WAJIB MENYEDIAKAN PETUNJUK PENGUJIAN DETAIL** di dalam pesan chat:
+>    - **Cara Menjalankan Environment**: Berikan instruksi jelas cara menjalankan pengujian (misal: tekan `F5` untuk meluncurkan jendela *Extension Development Host* di VS Code, atau jalankan perintah build terkait).
+>    - **Target Berkas Uji**: Tunjukkan secara eksplisit berkas atau folder mana yang perlu dibuka (misal: berkas `.xhtml` tertentu di workspace atau berkas arsip `sample-book/alice.epub`).
+>    - **Langkah-langkah Aksi**: Uraikan alur klik, shortcut keyboard, atau interaksi UI langkah demi langkah (*step-by-step reproduction steps*).
+>    - **Ekspektasi Hasil**: Jelaskan apa yang semestinya muncul di layar developer (perubahan visual, indikator, loncatan kursor, atau pesan notifikasi).
+> 4. Poin visual/interaksi/feeling **WAJIB DITANYAKAN DALAM DAFTAR NOMOR TEGAS** kepada developer:
+>    > *"Berikut petunjuk pengujian dan poin verifikasi untuk task ini:*
+>    >
+>    > **🚀 Petunjuk Pengujian Praktis**:
+>    > 1. Tekan `F5` untuk membuka jendela *Extension Development Host*.
+>    > 2. Buka berkas `...`
+>    > 3. Lakukan interaksi `...`
+>    > 
+>    > **📋 Poin Konfirmasi (Mohon Jawab per Nomor)**:
+>    > 1. *[Poin 1]: Apakah ... sudah berfungsi normal?*
+>    > 2. *[Poin 2]: Apakah tampilan ... sudah rapi tanpa kendala?*
+>    > 3. *[Poin 3]: Apakah ...?"*
+> 5. Jika developer hanya merespons sebagian atau mengalihkan topik ke hal lain, Agent **WAJIB MENAGIH** poin yang belum terjawab:
 >    > *"Poin 1 sudah terkonfirmasi aman. Namun poin 2 dan 3 belum kamu jawab. Apakah poin 2 dan 3 sudah berjalan sesuai ekspektasi di layarmu?"*
-> 5. Setelah developer mengonfirmasi ("ya", "aman", "oke"), Agent yang memperbarui centang `- [x]` di dalam file task di `@tasks/review/`.
+> 6. Setelah developer mengonfirmasi ("ya", "aman", "oke"), Agent yang memperbarui centang `- [x]` di dalam file task di `@tasks/review/`.
 
 1. Pindahkan file task dari `@tasks/active/` ke `@tasks/review/` dengan header `Status: Review`.
 2. Jalankan protokol Strict Verification di atas.
