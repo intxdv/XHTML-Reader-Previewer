@@ -1667,10 +1667,11 @@ export function readerShell(
     function triggerJumpToSource(targetElem) {
       if (!targetElem) return;
       const textElem = targetElem.closest('p, h1, h2, h3, h4, h5, h6, li, blockquote, dd, dt') || targetElem;
-      const targetId = textElem.id || (textElem.getAttribute && textElem.getAttribute('id')) || '';
+      const targetId = (targetElem.id || (targetElem.getAttribute && targetElem.getAttribute('id')) || textElem.id || (textElem.getAttribute && textElem.getAttribute('id')) || '').trim();
       const tagName = textElem.tagName ? textElem.tagName.toLowerCase() : '';
       const textContent = textElem.textContent ? textElem.textContent.trim() : '';
-      const textSnippet = textContent.slice(0, 80);
+      const targetContent = targetElem.textContent ? targetElem.textContent.trim() : '';
+      const textSnippet = (targetContent.length >= 8 && targetContent.length <= 120 ? targetContent : textContent).slice(0, 100);
 
       // Flash visual outline
       textElem.classList.add('reader-inspect-hover');

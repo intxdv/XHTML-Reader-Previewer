@@ -164,7 +164,7 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
   // 2. Prioritas 2: Pencarian berdasarkan Text Snippet
   if (query.textSnippet && query.textSnippet.trim()) {
     const rawSnippet = query.textSnippet.trim();
-    
+
     // 2a. Direct exact substring match
     const exactIndex = content.indexOf(rawSnippet);
     if (exactIndex !== -1) {
@@ -177,7 +177,60 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
       };
     }
 
-    // 2b. Coba substring 30 karakter pertama jika snippet panjang
+    // 2b. Token-based Unicode word matching
+    // Mengambil kata-kata bermakna (huruf & angka dalam bahasa apa pun)
+    const wordTokens = rawSnippet.match(/[\p{L}\p{N}]+/gu);
+    if (wordTokens && wordTokens.length > 0) {
+      // Pembatas fleksibel antar kata:
+      // - spasi (\s+)
+      // - tanda baca / simbol Unicode (\p{P}, \p{S}, tanda kurung CJK 『』「」, kutip, dash, dsb)
+      // - tag HTML (<...>)
+      // - entitas HTML (&...;)
+      const tokenSeparator = '(?:[\\s\\p{P}\\p{S}]|<[^>]+>|&[a-zA-Z0-9#]+;)*?';
+
+      // Coba kombinasi kata kunci bertingkat: 5 kata -> 4 kata -> 3 kata -> 2 kata
+      const maxTokens = Math.min(5, wordTokens.length);
+      for (let count = maxTokens; count >= Math.min(2, maxTokens); count--) {
+        const tokensToUse = wordTokens.slice(0, count);
+        const escapedTokens = tokensToUse.map((t) => escapeRegex(t));
+        const patternStr = escapedTokens.join(tokenSeparator);
+        try {
+          const regex = new RegExp(patternStr, 'iu');
+          const match = regex.exec(content);
+          if (match) {
+            const index = match.index;
+            const { line, character } = indexToLineAndColumn(content, index);
+            return {
+              line,
+              character,
+              length: match[0].length,
+              index
+            };
+          }
+        } catch {
+          // Lanjut ke panjang berikutnya jika konstruksi regex bermasalah
+        }
+      }
+
+      // Jika hanya 1 kata token (misal: "Bab" atau kata unik tunggal)
+      if (wordTokens.length === 1) {
+        const singleToken = escapeRegex(wordTokens[0]);
+        const singleRegex = new RegExp(`\\b${singleToken}\\b`, 'iu');
+        const match = singleRegex.exec(content);
+        if (match) {
+          const index = match.index;
+          const { line, character } = indexToLineAndColumn(content, index);
+          return {
+            line,
+            character,
+            length: match[0].length,
+            index
+          };
+        }
+      }
+    }
+
+    // 2c. Substring match fallback (30 karakter pertama)
     if (rawSnippet.length > 30) {
       const subSnippet = rawSnippet.slice(0, 30).trim();
       const subIndex = content.indexOf(subSnippet);
@@ -189,29 +242,6 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
           length: subSnippet.length,
           index: subIndex
         };
-      }
-    }
-
-    // 2c. Fuzzy: toleran spasi, entitas HTML, dan tag inline di antara kata
-    const words = rawSnippet.split(/\s+/).filter(Boolean).slice(0, 6);
-    if (words.length > 0) {
-      const escapedWords = words.map((w) => escapeRegex(w));
-      const fuzzyPatternStr = escapedWords.join('(?:\\s+|&[a-zA-Z0-9#]+;|<[^>]+>)*');
-      try {
-        const fuzzyRegex = new RegExp(fuzzyPatternStr, 'i');
-        const fuzzyMatch = fuzzyRegex.exec(content);
-        if (fuzzyMatch) {
-          const index = fuzzyMatch.index;
-          const { line, character } = indexToLineAndColumn(content, index);
-          return {
-            line,
-            character,
-            length: fuzzyMatch[0].length,
-            index
-          };
-        }
-      } catch {
-        // Fallback jika konstruksi regex bermasalah
       }
     }
   }

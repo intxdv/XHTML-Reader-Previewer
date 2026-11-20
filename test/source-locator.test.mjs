@@ -92,6 +92,54 @@ test('findSourceLocation falls back to tagName if id and snippet cannot be found
   assert.equal(loc.character, 2);
 });
 
+test('findSourceLocation matches paragraphs with punctuation and inline tags (User Case 1: dash + italics)', () => {
+  const markup = `<html>
+<body>
+  <p>–<i>Three Ways to Survive in a Ruined World</i> [Selesai]</p>
+</body>
+</html>`;
+
+  const loc = xhtml.findSourceLocation(markup, {
+    textSnippet: '–Three Ways to Survive in a Ruined World [Selesai]'
+  });
+
+  assert.ok(loc);
+  assert.equal(loc.line, 2);
+  assert.match(markup.slice(loc.index), /Three Ways to Survive/);
+});
+
+test('findSourceLocation matches paragraphs with quotes and hyphenated italics (User Case 2)', () => {
+  const markup = `<html>
+<body>
+  <p>"Serius? Ini <i>ending</i>-nya?"</p>
+</body>
+</html>`;
+
+  const loc = xhtml.findSourceLocation(markup, {
+    textSnippet: '"Serius? Ini ending-nya?"'
+  });
+
+  assert.ok(loc);
+  assert.equal(loc.line, 2);
+  assert.match(markup.slice(loc.index), /Serius/);
+});
+
+test('findSourceLocation matches paragraphs with CJK quotes and footnote reference sup tags (User Case 3)', () => {
+  const markup = `<html>
+<body>
+  <p>『<i>Three Ways to Survive in a Ruined World</i>』<sup id="fn1-ref"><a href="#fn1" epub:type="noteref">1</a></sup> adalah sebuah novel fantasi panjang dengan 3.149 chapter. Nama singkatnya, '<i>Ways of Survival</i>'<sup id="fn2-ref"><a href="#fn2" epub:type="noteref">2</a></sup>.</p>
+</body>
+</html>`;
+
+  const loc = xhtml.findSourceLocation(markup, {
+    textSnippet: '『Three Ways to Survive in a Ruined World』1 adalah sebuah novel fantasi panjang...'
+  });
+
+  assert.ok(loc);
+  assert.equal(loc.line, 2);
+  assert.match(markup.slice(loc.index), /Three Ways to Survive/);
+});
+
 test('findSourceLocation returns undefined for empty or unmatched queries', () => {
   const markup = '<p>Short paragraph</p>';
   const loc = xhtml.findSourceLocation(markup, {
