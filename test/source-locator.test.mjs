@@ -151,6 +151,28 @@ test('findSourceLocation returns undefined for empty or unmatched queries', () =
   assert.equal(locEmpty, undefined);
 });
 
+test('findSourceLocation scopes search to <body> so headings never match <title> in <head>', () => {
+  const markup = `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <title>Chapter 1: The Cross-File Discovery</title>
+</head>
+<body>
+  <h1>Chapter 1: The Cross-File Discovery</h1>
+  <p>Body content.</p>
+</body>
+</html>`;
+
+  const loc = xhtml.findSourceLocation(markup, {
+    tagName: 'h1',
+    textSnippet: 'Chapter 1: The Cross-File Discovery'
+  });
+
+  assert.ok(loc);
+  assert.equal(loc.line, 6);
+  assert.match(markup.slice(loc.index - 4), /<h1>Chapter 1/);
+});
+
 test('readerShell bundle contains inspect to source button and jumpToSource script logic', () => {
   const extensionBundle = fs.readFileSync('dist/extension.js', 'utf8');
 
