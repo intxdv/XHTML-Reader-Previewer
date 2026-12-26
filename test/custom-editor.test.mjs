@@ -49,14 +49,35 @@ test('extension bundle implements and registers CustomEditor providers', () => {
   assert.match(extensionBundle, /iconPath/);
 });
 
-test('editor/title menu defaults to xhtmlReader.openSplitPreview in ViewColumn.Beside', () => {
+test('editor/title menu defaults to xhtmlReader.openSplitPreview in ViewColumn.Beside and reuses open panels', () => {
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
   const editorTitleMenu = pkg.contributes.menus['editor/title'];
+  const explorerContextMenu = pkg.contributes.menus['explorer/context'];
 
   assert.ok(Array.isArray(editorTitleMenu));
-  assert.ok(editorTitleMenu.some(item => item.command === 'xhtmlReader.openSplitPreview'));
+  const editorTitleEntry = editorTitleMenu.find(item => item.command === 'xhtmlReader.openSplitPreview');
+  assert.ok(editorTitleEntry);
   assert.equal(editorTitleMenu.some(item => item.command === 'xhtmlReader.openPreview'), false);
+  for (const ext of ['.xhtml', '.html', '.htm', '.epub']) {
+    assert.match(editorTitleEntry.when, new RegExp(`resourceExtname\\s*==\\s*\\${ext}\\b`));
+  }
+
+  assert.ok(Array.isArray(explorerContextMenu));
+  const explorerOpenPreview = explorerContextMenu.find(item => item.command === 'xhtmlReader.openPreview');
+  const explorerOpenSplit = explorerContextMenu.find(item => item.command === 'xhtmlReader.openSplitPreview');
+  assert.ok(explorerOpenPreview);
+  assert.equal(explorerOpenPreview.group, 'navigation');
+  assert.ok(explorerOpenSplit);
+  assert.equal(explorerOpenSplit.group, 'navigation@1');
+  for (const ext of ['.xhtml', '.html', '.htm', '.epub']) {
+    assert.match(explorerOpenPreview.when, new RegExp(`resourceExtname\\s*==\\s*\\${ext}\\b`));
+    assert.match(explorerOpenSplit.when, new RegExp(`resourceExtname\\s*==\\s*\\${ext}\\b`));
+  }
 
   const extensionBundle = fs.readFileSync('dist/extension.js', 'utf8');
+  assert.match(extensionBundle, /registerCommand\(["']xhtmlReader\.openPreview["'][\s\S]*?ViewColumn\.Active/);
   assert.match(extensionBundle, /registerCommand\(["']xhtmlReader\.openSplitPreview["'][\s\S]*?ViewColumn\.Beside/);
+  assert.match(extensionBundle, /activePreviewPanels/);
+  assert.match(extensionBundle, /\.reveal\(/);
+  assert.match(extensionBundle, /onDidDispose/);
 });
