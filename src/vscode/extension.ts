@@ -504,9 +504,10 @@ async function attachReaderToWebview(
 
           if (loc) {
             const startPos = doc.positionAt(loc.index);
-            const endPos = doc.positionAt(loc.index + loc.length);
-            editor.selection = new vscode.Selection(startPos, endPos);
-            editor.revealRange(new vscode.Range(startPos, endPos), vscode.TextEditorRevealType.InCenter);
+            const targetLine = doc.lineAt(startPos.line);
+            const fullLineRange = new vscode.Range(targetLine.range.start, targetLine.range.end);
+            editor.selection = new vscode.Selection(fullLineRange.start, fullLineRange.end);
+            editor.revealRange(fullLineRange, vscode.TextEditorRevealType.InCenter);
           }
         } catch (err) {
           void vscode.window.showErrorMessage(`Gagal membuka berkas sumber: ${err instanceof Error ? err.message : String(err)}`);
