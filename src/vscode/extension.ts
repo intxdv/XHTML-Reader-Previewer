@@ -17,6 +17,7 @@ import { EpubCacheManager, ArchiveSecurityError, ArchiveCorruptError } from '../
 const supportedExtensions = new Set(['.xhtml', '.html', '.htm', '.epub']);
 const resourceAttributes = /(<(?:img|source|video|audio|link)\b[^>]*?\b(?:src|href)\s*=\s*)(["'])([^"']+)\2/gi;
 let extensionUri: vscode.Uri | undefined;
+const activePreviewPanels = new Map<string, vscode.WebviewPanel>();
 
 export function activate(context: vscode.ExtensionContext): void {
   extensionUri = context.extensionUri;
@@ -109,6 +110,13 @@ async function openPreview(
     }
   }
 
+  const panelKey = source.toString();
+  const existingPanel = activePreviewPanels.get(panelKey);
+  if (existingPanel) {
+    existingPanel.reveal(viewColumn);
+    return;
+  }
+
   const fileName = source.path.slice(source.path.lastIndexOf('/') + 1);
   const panel = vscode.window.createWebviewPanel(
     'xhtmlReaderPreview',
@@ -116,6 +124,12 @@ async function openPreview(
     viewColumn,
     { enableScripts: true }
   );
+  activePreviewPanels.set(panelKey, panel);
+  panel.onDidDispose(() => {
+    if (activePreviewPanels.get(panelKey) === panel) {
+      activePreviewPanels.delete(panelKey);
+    }
+  });
 
   if (stateManager && cacheManager) {
     await attachReaderToWebview(panel, source, stateManager, cacheManager);

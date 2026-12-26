@@ -5,22 +5,22 @@ description: "Workflow untuk melakukan atomic git commit langsung untuk perubaha
 
 # Skill: Commit Now
 
-Skill ini dipanggil dengan slash command `/commit-now` atau ketika developer meminta commit langsung untuk perubahan yang sedang berlangsung.
+Skill ini dipanggil dengan `/commit-now` atau ketika developer meminta commit langsung untuk perubahan yang sedang berlangsung.
+
+- **Git Scope**: `git`
 
 ---
 
 ## Steps Execution
 1. **Pemeriksaan Status Git**:
-   Jalankan pemeriksaan status dan diff pada workspace:
-   ```bash
-   git status
+   ```powershell
+   git status --short
    git diff
    ```
 2. **Evaluasi Perubahan**:
    Pastikan perubahan terisolasi, logis, dan bersih dari debug artifacts atau file yang tidak sengaja ter-stage.
 3. **Atomic Commit**:
-   Buat commit message dengan format Conventional Commit:
-   ```bash
+   ```powershell
    git commit -m "<type>(<scope>): <deskripsi ringkas>"
    ```
 4. **Laporan**:
