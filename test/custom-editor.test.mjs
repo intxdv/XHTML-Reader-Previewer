@@ -48,3 +48,15 @@ test('extension bundle implements and registers CustomEditor providers', () => {
   assert.match(extensionBundle, /attachReaderToWebview/);
   assert.match(extensionBundle, /iconPath/);
 });
+
+test('editor/title menu defaults to xhtmlReader.openSplitPreview in ViewColumn.Beside', () => {
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  const editorTitleMenu = pkg.contributes.menus['editor/title'];
+
+  assert.ok(Array.isArray(editorTitleMenu));
+  assert.ok(editorTitleMenu.some(item => item.command === 'xhtmlReader.openSplitPreview'));
+  assert.equal(editorTitleMenu.some(item => item.command === 'xhtmlReader.openPreview'), false);
+
+  const extensionBundle = fs.readFileSync('dist/extension.js', 'utf8');
+  assert.match(extensionBundle, /registerCommand\(["']xhtmlReader\.openSplitPreview["'][\s\S]*?ViewColumn\.Beside/);
+});
