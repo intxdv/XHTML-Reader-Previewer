@@ -76,10 +76,11 @@ Sebelum melakukan rilis, pastikan integritas repositori 100% aman:
 ---
 
 ### Langkah 4: Bump Versi & Atomic Commit
-1. **Update Versi pada `package.json` dan `package-lock.json`**:
+1. **Update Versi pada `package.json`, `package-lock.json`, dan `plugin/plugin.json`**:
    ```powershell
    npm version {X.Y.Z} --no-git-tag-version
    ```
+   Perbarui juga field `"version"` di `plugin/plugin.json` agar selaras dengan `{X.Y.Z}`.
 2. **Re-build Bundles**:
    ```powershell
    npm run build
@@ -87,7 +88,7 @@ Sebelum melakukan rilis, pastikan integritas repositori 100% aman:
    *Memastikan artifak `dist/` terkompilasi segar.*
 3. **Lakukan Atomic Git Commit**:
    ```powershell
-   git add package.json package-lock.json resource/release/RELEASE_NOTES_v{X.Y.Z}.md
+   git add package.json package-lock.json plugin/plugin.json resource/release/RELEASE_NOTES_v{X.Y.Z}.md
    git commit -m "chore(release): bump version to v{X.Y.Z}"
    ```
 
@@ -114,8 +115,22 @@ Sebelum melakukan rilis, pastikan integritas repositori 100% aman:
    - Mengemas paket ekstensi VSIX (`npx @vscode/vsce package`).
    - Menghitung hash SHA-256 VSIX.
    - Menerbitkan GitHub Release dengan menyematkan berkas `.vsix` dan catatan rilis otomatis.
-2. **Verifikasi Publikasi**:
-   Gunakan tool `github-mcp-server`:
-   - `list_releases` atau `get_latest_release` untuk memverifikasi rilis berhasil dibuat di GitHub.
+2. **Verifikasi Publikasi & Sinkronisasi Release Notes + Checksum VSIX (Wajib)**:
+   Setelah workflow `.github/workflows/release.yml` selesai menerbitkan rilis:
+   a. Ambil detail aset `.vsix` dan checksum SHA-256 dari GitHub Release:
+      ```powershell
+      gh release view v{X.Y.Z} -R intxdv/XHTML-Reader-Previewer --json name,url,assets
+      ```
+   b. Catat ukuran file dan `SHA-256` resmi aset `.vsix` ke dalam `resource/release/RELEASE_NOTES_v{X.Y.Z}.md` (bagian `Standalone VSIX`).
+   c. Timpa body auto-generated di GitHub Release dengan isi lengkap `RELEASE_NOTES_v{X.Y.Z}.md` agar halaman rilis memuat ringkasan perubahan yang terstruktur (*What's New*, *Improvements*, *Bug Fixes*, *Testing*, *Installation & Checksum*):
+      ```powershell
+      gh release edit v{X.Y.Z} -R intxdv/XHTML-Reader-Previewer --notes-file "resource/release/RELEASE_NOTES_v{X.Y.Z}.md"
+      ```
+   d. Commit dan push pembaruan checksum ke `main`:
+      ```powershell
+      git add resource/release/RELEASE_NOTES_v{X.Y.Z}.md
+      git commit -m "docs(release): record v{X.Y.Z} vsix checksum and update release notes"
+      git push origin main
+      ```
 3. **Laporan ke Developer**:
-   Sajikan ringkasan rilis, tag yang dipublikasikan, dan link ke GitHub Release resmi.
+   Sajikan ringkasan rilis, tag yang dipublikasikan, SHA-256 VSIX, dan link ke GitHub Release resmi.
