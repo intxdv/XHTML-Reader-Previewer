@@ -142,15 +142,20 @@ export function indexToLineAndColumn(content: string, index: number): { line: nu
 export function findSourceLocation(content: string, query: SourceLocationQuery): SourceLocation | undefined {
   if (!content) return undefined;
 
+  // Scope search to <body> so headings never match <title> in <head>
+  const bodyMatch = /<body\b[^>]*>/i.exec(content);
+  const searchStart = bodyMatch ? bodyMatch.index + bodyMatch[0].length : 0;
+  const searchScope = content.slice(searchStart);
+
   // 1. Prioritas 1: Pencarian berdasarkan ID elemen
   if (query.targetId && query.targetId.trim()) {
     const targetId = query.targetId.trim();
     const decodedId = decodeURIComponent(targetId);
     const idRegexStr = `(?:id|name)=["'](?:${escapeRegex(targetId)}|${escapeRegex(decodedId)})["']`;
     const pattern = new RegExp(idRegexStr, 'i');
-    const match = pattern.exec(content);
+    const match = pattern.exec(searchScope);
     if (match) {
-      const index = match.index;
+      const index = searchStart + match.index;
       const { line, character } = indexToLineAndColumn(content, index);
       return {
         line,
@@ -166,8 +171,9 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
     const rawSnippet = query.textSnippet.trim();
 
     // 2a. Direct exact substring match
-    const exactIndex = content.indexOf(rawSnippet);
-    if (exactIndex !== -1) {
+    const exactOffset = searchScope.indexOf(rawSnippet);
+    if (exactOffset !== -1) {
+      const exactIndex = searchStart + exactOffset;
       const { line, character } = indexToLineAndColumn(content, exactIndex);
       return {
         line,
@@ -196,9 +202,9 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
         const patternStr = escapedTokens.join(tokenSeparator);
         try {
           const regex = new RegExp(patternStr, 'iu');
-          const match = regex.exec(content);
+          const match = regex.exec(searchScope);
           if (match) {
-            const index = match.index;
+            const index = searchStart + match.index;
             const { line, character } = indexToLineAndColumn(content, index);
             return {
               line,
@@ -216,9 +222,9 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
       if (wordTokens.length === 1) {
         const singleToken = escapeRegex(wordTokens[0]);
         const singleRegex = new RegExp(`\\b${singleToken}\\b`, 'iu');
-        const match = singleRegex.exec(content);
+        const match = singleRegex.exec(searchScope);
         if (match) {
-          const index = match.index;
+          const index = searchStart + match.index;
           const { line, character } = indexToLineAndColumn(content, index);
           return {
             line,
@@ -233,8 +239,9 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
     // 2c. Substring match fallback (30 karakter pertama)
     if (rawSnippet.length > 30) {
       const subSnippet = rawSnippet.slice(0, 30).trim();
-      const subIndex = content.indexOf(subSnippet);
-      if (subIndex !== -1) {
+      const subOffset = searchScope.indexOf(subSnippet);
+      if (subOffset !== -1) {
+        const subIndex = searchStart + subOffset;
         const { line, character } = indexToLineAndColumn(content, subIndex);
         return {
           line,
@@ -249,9 +256,9 @@ export function findSourceLocation(content: string, query: SourceLocationQuery):
   // 3. Prioritas 3: Tag name fallback
   if (query.tagName && query.tagName.trim()) {
     const tagPattern = new RegExp(`<${escapeRegex(query.tagName.trim())}\\b`, 'i');
-    const tagMatch = tagPattern.exec(content);
+    const tagMatch = tagPattern.exec(searchScope);
     if (tagMatch) {
-      const index = tagMatch.index;
+      const index = searchStart + tagMatch.index;
       const { line, character } = indexToLineAndColumn(content, index);
       return {
         line,
