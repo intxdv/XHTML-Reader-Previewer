@@ -2701,15 +2701,12 @@ export function readerShell(
     document.addEventListener('click', (event) => {
       const isInspectActive = document.body.classList.contains('inspect-mode');
       if (event.altKey || isInspectActive) {
-        if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover')) {
+        if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover, #inspect-notice-toast')) {
           return;
         }
         event.preventDefault();
         event.stopPropagation();
         triggerJumpToSource(event.target);
-        if (isInspectActive) {
-          toggleInspectMode(false);
-        }
       }
     }, true);
 
