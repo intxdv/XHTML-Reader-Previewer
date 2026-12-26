@@ -1139,6 +1139,38 @@ export function readerShell(
     .history-return-pill.hidden {
       display: none !important;
     }
+    .inspect-notice-toast {
+      position: fixed;
+      bottom: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1500;
+      max-width: min(520px, calc(100vw - 2rem));
+      padding: 0.65rem 1rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--toolbar-bg);
+      color: var(--text);
+      font-size: 0.85rem;
+      line-height: 1.4;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(12px);
+      pointer-events: auto;
+      animation: toastSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .inspect-notice-toast[hidden] {
+      display: none !important;
+    }
+    @keyframes toastSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 10px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
     @keyframes pillSlideIn {
       from {
         opacity: 0;
@@ -1567,6 +1599,8 @@ export function readerShell(
     <button type="button" class="history-return-close" id="history-return-close" title="Tutup pemberitahuan" aria-label="Dismiss return cue">&times;</button>
   </aside>
   ` : ''}
+
+  <div id="inspect-notice-toast" class="inspect-notice-toast" role="status" aria-live="polite" hidden></div>
 
   <script nonce="${nonce}">
     if ('scrollRestoration' in history) {
@@ -2839,10 +2873,29 @@ export function readerShell(
       });
     }
 
+    let inspectNoticeTimer = null;
+    function showInspectNotice(text) {
+      const toast = document.getElementById('inspect-notice-toast');
+      if (!toast || !text) return;
+      toast.textContent = text;
+      toast.hidden = false;
+      if (inspectNoticeTimer) {
+        clearTimeout(inspectNoticeTimer);
+      }
+      inspectNoticeTimer = setTimeout(() => {
+        toast.hidden = true;
+      }, 4000);
+    }
+
     // Message receiver from Extension Host
     window.addEventListener('message', (event) => {
       const message = event.data;
       if (!message || typeof message !== 'object') return;
+
+      if (message.type === 'jumpToSourceNotice' && message.message) {
+        showInspectNotice(message.message);
+        return;
+      }
 
       if (message.type === 'footnoteResponse') {
         if (message.requestId && message.requestId !== activeFootnoteRequestId) {
