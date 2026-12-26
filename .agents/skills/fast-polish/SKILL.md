@@ -1,65 +1,45 @@
 ---
 name: fast-polish
-description: "Workflow jalur cepat untuk menangani batch perbaikan visual, layout polishing, atau bug fixing kecil (Design QA Punch List) dengan verifikasi ketat dan auto-archive."
+description: "Workflow jalur cepat untuk batch perbaikan visual/UX mikro (2–5 poin) dengan Three-Pass Mobile Sweep, eksekusi bedah, verifikasi bernomor, dan dukungan GitHub Project v2 atau auto-archive lokal."
 ---
 
 # Skill: Fast Polish (Design QA Punch List)
 
-Skill ini dipanggil dengan slash command `/fast-polish` atau `/punch-list` ketika developer ingin memoles beberapa detail antarmuka sekaligus (misal: penyesuaian padding, typography, perbaikan mobile layout, z-index, atau micro-interactions).
+Skill ini dipanggil dengan `/fast-polish` atau `/punch-list` untuk mengeksekusi 2–5 perbaikan visual/UX mikro secara batch.
+
+- **Git Scope**: `git`
+- **Task Backend**: `GitHubProject` (`intxdv/XHTML-Reader-Previewer` · Project `#4`)
 
 ---
 
-## Karakteristik Fast Polish
-- **Tidak Memerlukan Note Terpisah**: Bisa langsung dipicu dari obrolan/instruksi punch list di chat.
-- **Batching Efisien**: Mengelompokkan 2–6 perbaikan kecil dalam 1 siklus pengerjaan agar hemat token dan menghindari ping-pong chat.
-- **Mengacu pada Spec Baku**: Wajib membaca dan mematuhi token di `@resource/specs/design-tokens-and-layers.md`.
-- **Strict Verification & Auto-Archive**: Tetap menjaga disiplin verifikasi, namun langsung diarsipkan setelah developer konfirmasi aman.
+## 📱 Three-Pass Mobile Sweep Integration
+1. **Pass 1: Layout & Spacing Sweep** — padding, safe-area margins, anti-horizontal overflow, alignment & whitespace.
+2. **Pass 2: Ergonomics & Hit-Box Sweep** — touch target >= 44x44px, thumb-zone reachability, penempatan popover/modal.
+3. **Pass 3: Sensory & Performance Sweep** — animasi 60fps (`transform`/`opacity`), feedback state, anti-layout-thrashing.
 
 ---
 
 ## Steps Execution
 
-### Step 1: Pembuatan Punch List Task
-1. Agent membuat file task ringkas di folder `@tasks/active/polish-YYYYMMDD-[topik].md`.
-2. Format file task:
-   ```markdown
-   # Polish: [Topik Singkat, misal: Mobile Layout & Spacing Sweep]
-   
-   - **Created**: YYYY-MM-DD
-   - **Status**: Active
-   - **Scope**: [Section / Komponen yang disentuh]
-   
-   ## Punch List Checklist
-   - [ ] 1. [Deskripsi perbaikan 1]
-   - [ ] 2. [Deskripsi perbaikan 2]
-   - [ ] 3. [Deskripsi perbaikan 3]
-   ```
+### Step 1: Ingestion Punch List (2–5 Poin)
+- **Backend A (`GitHubProject`) — Opsional jika ingin tercatat di board**:
+  Buat 1 Issue `[Polish] <Topik>` via `gh issue create -R intxdv/XHTML-Reader-Previewer` dan tambahkan ke Project `#4` dengan status `In Progress`.
+- **Backend B (`LocalFiles`) atau Cepat**:
+  Buat file ringkas di `@tasks/active/punchlist-YYYYMMDD-HHMM.md` berisi daftar 2–5 poin bernomor.
 
-### Step 2: Eksekusi Kode & Atomic Commit
+### Step 2: Surgical Execution & Atomic Commit (1 Poin = 1 Commit)
 > [!IMPORTANT]
-> Operasi git dijalankan pada repo aktif: langsung di root pada Mode 1, atau di dalam folder core project (`Cwd: <core-project-folder>` / `git -C <core-project-folder>`) pada Mode 2.
-1. Agent menerapkan perubahan kode secara bedah (*surgical*) mengikuti token baku.
-2. Untuk setiap butir punch list yang selesai:
-   - Lakukan 1 kali atomic commit: `git commit -m "style(<scope>): <penjelasan singkat>"` atau `fix(<scope>): ...`.
-   - Centang `- [x]` pada file task aktif.
+> Seluruh operasi git WAJIB dijalankan dengan `git`.
 
-### Step 3: Self-Audit & Build Check oleh Agent
-Sebelum melapor ke developer, Agent wajib memverifikasi secara mandiri di core project:
-1. Jalankan `npm run lint` (0 error).
-2. Jalankan `npm run build` (sukses).
-3. Pastikan tidak ada horizontal scrollbar liar atau z-index conflict.
+1. Untuk setiap nomor poin:
+   a. Terapkan perubahan kode secara bedah mengacu pada `@resource/specs/design-tokens-and-layers.md`.
+   b. Pastikan lint/typecheck/build lolos di `.`.
+   c. Buat 1 atomic commit: `git commit -m "style(<scope>): <perbaikan ringkas>"` atau `fix(<scope>): ...`.
 
-### Step 4: Strict Verification ke Developer
-Agent menampilkan checklist secara bernomor dan meminta konfirmasi developer:
-> *"Pengerjaan Fast Polish telah selesai dan build lolos. Mohon verifikasi langsung di layar browser/HP kamu:*
-> 1. *[Poin 1]: Apakah ... sudah rapi?*
-> 2. *[Poin 2]: Apakah ... sudah sesuai?*
-> 3. *[Poin 3]: Apakah ...?"*
+### Step 3: Strict Numbered Verification Gate
+1. Jika memakai Project board, ubah status ke `In Review`; jika memakai file lokal, pindahkan ke `@tasks/review/`.
+2. Tagih verifikasi per nomor secara eksplisit ke developer. Dilarang menganggap selesai sebelum seluruh nomor dikonfirmasi ("oke", "aman", "ya").
 
-Jika ada poin yang belum terjawab, Agent menagih secara sopan namun tegas hingga seluruh nomor terkonfirmasi.
-
-### Step 5: Auto-Archiving
-Setelah seluruh poin dikonfirmasi developer ("aman", "oke", "ya"):
-1. Pindahkan file task dari `@tasks/active/` ke `@tasks/archive/`.
-2. Ubah header status menjadi `Status: Completed`.
-3. Selesaikan siklus dengan commit bersih penutup jika diperlukan.
+### Step 4: Selesai & Auto-Archive
+1. Jika memakai Issue/Project: tutup Issue (`gh issue close <num> -R intxdv/XHTML-Reader-Previewer`) dan ubah status board ke `Done`.
+2. Jika memakai file lokal: ubah status menjadi `Status: Archived` dan pindahkan ke `@tasks/archive/`.
