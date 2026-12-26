@@ -62,7 +62,7 @@
       ],
       "editor/title": [
         {
-          "command": "xhtmlReader.openPreview",
+          "command": "xhtmlReader.openSplitPreview",
           "when": "resourceExtname == .xhtml || resourceExtname == .html || resourceExtname == .htm || resourceExtname == .epub",
           "group": "navigation"
         }
