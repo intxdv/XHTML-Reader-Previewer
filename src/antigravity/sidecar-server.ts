@@ -601,6 +601,10 @@ export class SidecarServer {
         });
       } else if (msg.type === 'requestFootnote') {
         await this.handleFootnoteRequest(msg, loadedBook);
+      } else if (msg.type === 'jumpToSource') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ received: true, jumpToSource: true }));
+        return;
       } else if (msg.type === 'closeBook') {
         this.loadedBooks.delete(wsKey);
         if (this.lastActiveWorkspace === wsKey) {

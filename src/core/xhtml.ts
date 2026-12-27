@@ -109,3 +109,166 @@ function extractTagAndContent(xhtml: string, startIndex: number, tagName: string
   }
   return undefined;
 }
+
+export interface SourceLocationQuery {
+  targetId?: string;
+  textSnippet?: string;
+  tagName?: string;
+}
+
+export interface SourceLocation {
+  line: number;
+  character: number;
+  length: number;
+  index: number;
+}
+
+export function indexToLineAndColumn(content: string, index: number): { line: number; character: number } {
+  const safeIndex = Math.max(0, Math.min(index, content.length));
+  let line = 0;
+  let lastNewline = -1;
+
+  for (let i = 0; i < safeIndex; i++) {
+    if (content.charCodeAt(i) === 10) { // '\n'
+      line++;
+      lastNewline = i;
+    }
+  }
+
+  const character = safeIndex - (lastNewline + 1);
+  return { line, character };
+}
+
+export function findSourceLocation(content: string, query: SourceLocationQuery): SourceLocation | undefined {
+  if (!content) return undefined;
+
+  // Scope search to <body> so headings never match <title> in <head>
+  const bodyMatch = /<body\b[^>]*>/i.exec(content);
+  const searchStart = bodyMatch ? bodyMatch.index + bodyMatch[0].length : 0;
+  const searchScope = content.slice(searchStart);
+
+  // 1. Prioritas 1: Pencarian berdasarkan ID elemen
+  if (query.targetId && query.targetId.trim()) {
+    const targetId = query.targetId.trim();
+    const decodedId = decodeURIComponent(targetId);
+    const idRegexStr = `(?:id|name)=["'](?:${escapeRegex(targetId)}|${escapeRegex(decodedId)})["']`;
+    const pattern = new RegExp(idRegexStr, 'i');
+    const match = pattern.exec(searchScope);
+    if (match) {
+      const index = searchStart + match.index;
+      const { line, character } = indexToLineAndColumn(content, index);
+      return {
+        line,
+        character,
+        length: match[0].length,
+        index
+      };
+    }
+  }
+
+  // 2. Prioritas 2: Pencarian berdasarkan Text Snippet
+  if (query.textSnippet && query.textSnippet.trim()) {
+    const rawSnippet = query.textSnippet.trim();
+
+    // 2a. Direct exact substring match
+    const exactOffset = searchScope.indexOf(rawSnippet);
+    if (exactOffset !== -1) {
+      const exactIndex = searchStart + exactOffset;
+      const { line, character } = indexToLineAndColumn(content, exactIndex);
+      return {
+        line,
+        character,
+        length: rawSnippet.length,
+        index: exactIndex
+      };
+    }
+
+    // 2b. Token-based Unicode word matching
+    // Mengambil kata-kata bermakna (huruf & angka dalam bahasa apa pun)
+    const wordTokens = rawSnippet.match(/[\p{L}\p{N}]+/gu);
+    if (wordTokens && wordTokens.length > 0) {
+      // Pembatas fleksibel antar kata:
+      // - spasi (\s+)
+      // - tanda baca / simbol Unicode (\p{P}, \p{S}, tanda kurung CJK 『』「」, kutip, dash, dsb)
+      // - tag HTML (<...>)
+      // - entitas HTML (&...;)
+      const tokenSeparator = '(?:[\\s\\p{P}\\p{S}]|<[^>]+>|&[a-zA-Z0-9#]+;)*?';
+
+      // Coba kombinasi kata kunci bertingkat: 5 kata -> 4 kata -> 3 kata -> 2 kata
+      const maxTokens = Math.min(5, wordTokens.length);
+      for (let count = maxTokens; count >= Math.min(2, maxTokens); count--) {
+        const tokensToUse = wordTokens.slice(0, count);
+        const escapedTokens = tokensToUse.map((t) => escapeRegex(t));
+        const patternStr = escapedTokens.join(tokenSeparator);
+        try {
+          const regex = new RegExp(patternStr, 'iu');
+          const match = regex.exec(searchScope);
+          if (match) {
+            const index = searchStart + match.index;
+            const { line, character } = indexToLineAndColumn(content, index);
+            return {
+              line,
+              character,
+              length: match[0].length,
+              index
+            };
+          }
+        } catch {
+          // Lanjut ke panjang berikutnya jika konstruksi regex bermasalah
+        }
+      }
+
+      // Jika hanya 1 kata token (misal: "Bab" atau kata unik tunggal)
+      if (wordTokens.length === 1) {
+        const singleToken = escapeRegex(wordTokens[0]);
+        const singleRegex = new RegExp(`\\b${singleToken}\\b`, 'iu');
+        const match = singleRegex.exec(searchScope);
+        if (match) {
+          const index = searchStart + match.index;
+          const { line, character } = indexToLineAndColumn(content, index);
+          return {
+            line,
+            character,
+            length: match[0].length,
+            index
+          };
+        }
+      }
+    }
+
+    // 2c. Substring match fallback (30 karakter pertama)
+    if (rawSnippet.length > 30) {
+      const subSnippet = rawSnippet.slice(0, 30).trim();
+      const subOffset = searchScope.indexOf(subSnippet);
+      if (subOffset !== -1) {
+        const subIndex = searchStart + subOffset;
+        const { line, character } = indexToLineAndColumn(content, subIndex);
+        return {
+          line,
+          character,
+          length: subSnippet.length,
+          index: subIndex
+        };
+      }
+    }
+  }
+
+  // 3. Prioritas 3: Tag name fallback
+  if (query.tagName && query.tagName.trim()) {
+    const tagPattern = new RegExp(`<${escapeRegex(query.tagName.trim())}\\b`, 'i');
+    const tagMatch = tagPattern.exec(searchScope);
+    if (tagMatch) {
+      const index = searchStart + tagMatch.index;
+      const { line, character } = indexToLineAndColumn(content, index);
+      return {
+        line,
+        character,
+        length: tagMatch[0].length,
+        index
+      };
+    }
+  }
+
+  return undefined;
+}
+
