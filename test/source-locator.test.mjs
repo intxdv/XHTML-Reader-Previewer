@@ -192,4 +192,7 @@ test('readerShell bundle contains inspect to source button and jumpToSource scri
 
   // Persistent inspect mode: click handler must not auto-disable after triggerJumpToSource
   assert.doesNotMatch(extensionBundle, /triggerJumpToSource\(event\.target\);\s*if\s*\(isInspectActive\)\s*\{\s*toggleInspectMode\(false\);\s*\}/);
+
+  // Hidden overscroll cue must not intercept clicks/hover over top-of-page headings
+  assert.match(extensionBundle, /\.overscroll-cue\s*\{[^}]*pointer-events:\s*none;/);
 });
