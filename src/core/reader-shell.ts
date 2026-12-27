@@ -2,6 +2,7 @@ import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { ReaderPreferences, ReadingLocation, DEFAULT_PREFERENCES } from './state-manager';
 import { ResourceUri } from './epub';
+import { readerNoticeStyles, readerNoticeMarkup, readerNoticeScript } from './reader-notice';
 
 export interface ReaderTocItem {
   label: string;
@@ -90,6 +91,8 @@ const PHOSPHOR = {
   folderOpen: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M246.6,110.87l-24,80A16,16,0,0,1,207.25,202H40a14,14,0,0,1-14-14V64A14,14,0,0,1,40,50H93.33a14,14,0,0,1,9.9,4.1L128,79H208a14,14,0,0,1,14,14v8a6,6,0,0,1-12,0V93a2,2,0,0,0-2-2H124.69a6,6,0,0,1-4.24-1.76L95.76,64.55A2,2,0,0,0,93.33,62H40a2,2,0,0,0-2,2V180.4L58.07,120.2A16,16,0,0,1,73.41,108H240a6,6,0,0,1,6.6,2.87ZM207.25,190l24-80H73.41l-24,80Z"/></svg>`,
   code: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><polyline points="64 88 16 128 64 168"/><polyline points="192 88 240 128 192 168"/><line x1="160" y1="40" x2="96" y2="216"/></svg>`,
   lockSimple: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><rect x="40" y="88" width="176" height="128" rx="8"/><path d="M88,88V56a40,40,0,0,1,80,0V88"/></svg>`,
+  info: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M120,120a8,8,0,0,1,8,8v40a8,8,0,0,0,8,8"/><circle cx="124" cy="84" r="10" fill="currentColor" stroke="none"/></svg>`,
+  warning: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><path d="M114.15,39.88,26.15,192A16,16,0,0,0,40,216H216a16,16,0,0,0,13.85-24L141.85,39.88A16,16,0,0,0,114.15,39.88Z"/><line x1="128" y1="104" x2="128" y2="144"/><circle cx="128" cy="176" r="10" fill="currentColor" stroke="none"/></svg>`,
   x: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="14" height="14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="20" aria-hidden="true"><line x1="200" y1="56" x2="56" y2="200"/><line x1="200" y1="200" x2="56" y2="56"/></svg>`
 };
 
@@ -1142,92 +1145,7 @@ export function readerShell(
     .history-return-pill.hidden {
       display: none !important;
     }
-    .inspect-notice-toast {
-      position: fixed;
-      top: 3.35rem;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 1500;
-      width: fit-content;
-      max-width: min(440px, calc(100vw - 2rem));
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.5rem 0.5rem 0.5rem 0.8rem;
-      border-radius: 8px;
-      border: 1px solid var(--popover-border);
-      background: var(--popover-bg);
-      color: var(--popover-fg);
-      font-family: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
-      box-shadow: var(--popover-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      pointer-events: auto;
-      animation: toastSlideDown 0.16s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .inspect-notice-toast[hidden] {
-      display: none !important;
-    }
-    .inspect-notice-icon {
-      display: inline-flex;
-      align-items: center;
-      flex-shrink: 0;
-      opacity: 0.72;
-    }
-    .inspect-notice-text {
-      flex: 1;
-      min-width: 0;
-      font-size: 0.8125rem;
-      font-weight: 500;
-      line-height: 1.4;
-      letter-spacing: -0.005em;
-      text-wrap: balance;
-    }
-    .inspect-notice-divider {
-      width: 1px;
-      align-self: stretch;
-      margin: 0.1rem 0;
-      background: var(--popover-border);
-      opacity: 0.65;
-      flex-shrink: 0;
-    }
-    .inspect-notice-close {
-      flex-shrink: 0;
-      width: 26px;
-      height: 26px;
-      border: none;
-      border-radius: 5px;
-      background: transparent;
-      color: inherit;
-      opacity: 0.6;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: opacity 0.12s ease, background-color 0.12s ease;
-    }
-    .inspect-notice-close:hover {
-      opacity: 1;
-      background: rgba(156, 163, 175, 0.16);
-    }
-    .inspect-notice-close:focus-visible {
-      outline: 2px solid var(--reader-link);
-      outline-offset: 1px;
-      opacity: 1;
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .inspect-notice-toast {
-        animation: none;
-      }
-    }
-    @keyframes toastSlideDown {
-      from {
-        opacity: 0;
-        transform: translate(-50%, -8px);
-      }
-      to {
-        opacity: 1;
-        transform: translate(-50%, 0);
-      }
-    }
+    ${readerNoticeStyles()}
     @keyframes pillSlideIn {
       from {
         opacity: 0;
@@ -1657,12 +1575,13 @@ export function readerShell(
   </aside>
   ` : ''}
 
-  <div id="inspect-notice-toast" class="inspect-notice-toast" role="status" aria-live="polite" hidden>
-    <span class="inspect-notice-icon">${PHOSPHOR.lockSimple}</span>
-    <span id="inspect-notice-text" class="inspect-notice-text"></span>
-    <span class="inspect-notice-divider" aria-hidden="true"></span>
-    <button type="button" id="inspect-notice-close" class="inspect-notice-close" title="Tutup notifikasi" aria-label="Dismiss notification">${PHOSPHOR.x}</button>
-  </div>
+  ${readerNoticeMarkup({
+    info: PHOSPHOR.info,
+    lock: PHOSPHOR.lockSimple,
+    warning: PHOSPHOR.warning,
+    error: PHOSPHOR.warning,
+    close: PHOSPHOR.x
+  })}
 
   <script nonce="${nonce}">
     if ('scrollRestoration' in history) {
@@ -2763,7 +2682,7 @@ export function readerShell(
     document.addEventListener('click', (event) => {
       const isInspectActive = document.body.classList.contains('inspect-mode');
       if (event.altKey || isInspectActive) {
-        if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover, #inspect-notice-toast')) {
+        if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover, #reader-notice')) {
           return;
         }
         event.preventDefault();
@@ -2932,37 +2851,31 @@ export function readerShell(
       });
     }
 
-    let inspectNoticeTimer = null;
-    function showInspectNotice(text) {
-      const toast = document.getElementById('inspect-notice-toast');
-      const textEl = document.getElementById('inspect-notice-text');
-      if (!toast || !textEl || !text) return;
-      textEl.textContent = text;
-      toast.hidden = false;
-      if (inspectNoticeTimer) {
-        clearTimeout(inspectNoticeTimer);
-      }
-      inspectNoticeTimer = setTimeout(() => {
-        toast.hidden = true;
-      }, 5000);
-    }
-
-    const inspectNoticeClose = document.getElementById('inspect-notice-close');
-    if (inspectNoticeClose) {
-      inspectNoticeClose.addEventListener('click', () => {
-        const toast = document.getElementById('inspect-notice-toast');
-        if (toast) toast.hidden = true;
-        if (inspectNoticeTimer) clearTimeout(inspectNoticeTimer);
-      });
-    }
+    ${readerNoticeScript({
+      info: PHOSPHOR.info,
+      lock: PHOSPHOR.lockSimple,
+      warning: PHOSPHOR.warning,
+      error: PHOSPHOR.warning,
+      close: PHOSPHOR.x
+    })}
 
     // Message receiver from Extension Host
     window.addEventListener('message', (event) => {
       const message = event.data;
       if (!message || typeof message !== 'object') return;
 
+      if (message.type === 'readerNotice') {
+        showReaderNotice(message);
+        return;
+      }
+
       if (message.type === 'jumpToSourceNotice' && message.message) {
-        showInspectNotice(message.message);
+        showReaderNotice({
+          title: message.title || 'Arsip .epub bersifat read-only',
+          message: message.message,
+          icon: message.icon || 'lock',
+          duration: message.duration
+        });
         return;
       }
 
