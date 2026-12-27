@@ -1065,7 +1065,7 @@ export function readerShell(
       font-size: 0.85rem;
       color: var(--reader-fg);
       opacity: 0;
-      pointer-events: auto;
+      pointer-events: none;
       cursor: pointer;
       transition: opacity 0.18s ease, transform 0.18s ease;
       font-family: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
@@ -1073,9 +1073,11 @@ export function readerShell(
     }
     .overscroll-cue.visible {
       opacity: 0.75;
+      pointer-events: auto;
     }
     .overscroll-cue.active {
       opacity: 1;
+      pointer-events: auto;
       color: var(--reader-link);
       font-weight: 600;
     }
