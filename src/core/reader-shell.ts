@@ -1143,78 +1143,44 @@ export function readerShell(
     }
     .inspect-notice-toast {
       position: fixed;
-      top: 3.75rem;
+      top: 3.1rem;
       left: 50%;
       transform: translateX(-50%);
       z-index: 1500;
-      width: min(560px, calc(100vw - 2rem));
+      width: fit-content;
+      max-width: min(520px, calc(100vw - 2rem));
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 0.75rem;
-      padding: 0.85rem 1rem;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      border-left: 4px solid #38bdf8;
-      background: #1e293b;
-      color: #f8fafc;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(15, 23, 42, 0.35);
+      padding: 0.6rem 0.65rem 0.6rem 0.9rem;
+      border-radius: 6px;
+      border: 1px solid var(--popover-border);
+      background: var(--popover-bg);
+      color: var(--popover-fg);
+      font-family: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
+      box-shadow: var(--popover-shadow);
       pointer-events: auto;
-      animation: toastSlideDown 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    html[data-theme="light"] .inspect-notice-toast {
-      background: #ffffff;
-      color: #0f172a;
-      border-color: rgba(15, 23, 42, 0.15);
-      border-left-color: #0284c7;
-      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
-    }
-    html[data-theme="sepia"] .inspect-notice-toast {
-      background: #fdf6e3;
-      color: #3f2e18;
-      border-color: rgba(91, 70, 54, 0.25);
-      border-left-color: #0284c7;
-      box-shadow: 0 18px 40px rgba(63, 46, 24, 0.22);
+      animation: toastSlideDown 0.16s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .inspect-notice-toast[hidden] {
       display: none !important;
     }
-    .inspect-notice-icon {
-      flex-shrink: 0;
-      width: 20px;
-      height: 20px;
-      margin-top: 1px;
-      color: #38bdf8;
-    }
-    html[data-theme="light"] .inspect-notice-icon,
-    html[data-theme="sepia"] .inspect-notice-icon {
-      color: #0284c7;
-    }
-    .inspect-notice-body {
+    .inspect-notice-text {
       flex: 1;
       min-width: 0;
-    }
-    .inspect-notice-title {
-      font-size: 0.9rem;
-      font-weight: 600;
-      line-height: 1.3;
-      margin-bottom: 0.2rem;
-    }
-    .inspect-notice-text {
-      font-size: 0.85rem;
+      font-size: 0.8125rem;
       line-height: 1.45;
-      opacity: 0.92;
     }
     .inspect-notice-close {
       flex-shrink: 0;
       width: 28px;
       height: 28px;
       border: none;
-      border-radius: 6px;
+      border-radius: 4px;
       background: transparent;
       color: inherit;
-      opacity: 0.7;
-      font-size: 1.15rem;
+      opacity: 0.65;
+      font-size: 1.1rem;
       line-height: 1;
       cursor: pointer;
       display: inline-flex;
@@ -1223,12 +1189,12 @@ export function readerShell(
     }
     .inspect-notice-close:hover {
       opacity: 1;
-      background: rgba(148, 163, 184, 0.18);
+      background: rgba(156, 163, 175, 0.18);
     }
     @keyframes toastSlideDown {
       from {
         opacity: 0;
-        transform: translate(-50%, -10px);
+        transform: translate(-50%, -8px);
       }
       to {
         opacity: 1;
@@ -1665,15 +1631,7 @@ export function readerShell(
   ` : ''}
 
   <div id="inspect-notice-toast" class="inspect-notice-toast" role="status" aria-live="polite" hidden>
-    <svg class="inspect-notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="10"></circle>
-      <line x1="12" y1="16" x2="12" y2="12"></line>
-      <line x1="12" y1="8" x2="12.01" y2="8"></line>
-    </svg>
-    <div class="inspect-notice-body">
-      <div class="inspect-notice-title">Jump-to-Source tidak tersedia untuk arsip .epub</div>
-      <div id="inspect-notice-text" class="inspect-notice-text"></div>
-    </div>
+    <span id="inspect-notice-text" class="inspect-notice-text"></span>
     <button type="button" id="inspect-notice-close" class="inspect-notice-close" title="Tutup notifikasi" aria-label="Dismiss notification">&times;</button>
   </div>
 

@@ -477,7 +477,7 @@ async function attachReaderToWebview(
 
     if (isJumpToSourceMessage(message)) {
       if (archiveCacheDir || ext === '.epub') {
-        const noticeText = 'Berkas ini adalah arsip .epub terkompresi. Fitur Jump-to-Source aktif untuk berkas naskah (.xhtml/.html) atau folder proyek EPUB terbuka.';
+        const noticeText = 'Arsip .epub bersifat read-only. Jump-to-Source aktif untuk berkas .xhtml/.html atau folder proyek EPUB terbuka.';
         void vscode.window.showInformationMessage(noticeText);
         void panel.webview.postMessage({ type: 'jumpToSourceNotice', message: noticeText });
         return;
