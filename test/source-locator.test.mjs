@@ -185,10 +185,12 @@ test('readerShell bundle contains inspect to source button and jumpToSource scri
   // Full target line selection on jumpToSource
   assert.match(extensionBundle, /doc\.lineAt\(/);
 
-  // In-webview notice toast for packaged .epub archives
-  assert.match(extensionBundle, /jumpToSourceNotice/);
-  assert.match(extensionBundle, /id="inspect-notice-toast"/);
-  assert.match(extensionBundle, /showInspectNotice/);
+  // Modular in-webview reader notice toast for packaged .epub archives and general alerts
+  assert.match(extensionBundle, /readerNotice/);
+  assert.match(extensionBundle, /id="reader-notice"/);
+  assert.match(extensionBundle, /id="reader-notice-title"/);
+  assert.match(extensionBundle, /id="reader-notice-message"/);
+  assert.match(extensionBundle, /showReaderNotice/);
 
   // Persistent inspect mode: click handler must not auto-disable after triggerJumpToSource
   assert.doesNotMatch(extensionBundle, /triggerJumpToSource\(event\.target\);\s*if\s*\(isInspectActive\)\s*\{\s*toggleInspectMode\(false\);\s*\}/);
