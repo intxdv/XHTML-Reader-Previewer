@@ -416,6 +416,7 @@ async function attachReaderToWebview(
         totalChapters: epubPackage?.spine.length,
         currentFileName,
         isLinear,
+        isArchive: Boolean(archiveCacheDir || ext === '.epub'),
         spineItems,
         toc: tocWithActive,
         historyBackInfo
@@ -607,6 +608,11 @@ async function attachReaderToWebview(
       return;
     }
 
+    if (isExtractEpubMessage(message)) {
+      void extractEpubToFolder(source, stateManager, cacheManager);
+      return;
+    }
+
     if (isJumpToSourceMessage(message)) {
       if (archiveCacheDir || ext === '.epub') {
         const noticeTitle = 'Arsip .epub bersifat read-only';
@@ -792,6 +798,12 @@ function isJumpToSourceMessage(message: unknown): message is JumpToSourceMessage
   return typeof message === 'object'
     && message !== null
     && ((message as { type?: unknown }).type === 'jumpToSource' || (message as { command?: unknown }).command === 'jumpToSource');
+}
+
+function isExtractEpubMessage(message: unknown): message is { type: 'extractEpub' } {
+  return typeof message === 'object'
+    && message !== null
+    && (message as { type?: unknown }).type === 'extractEpub';
 }
 
 function resolveChapterLink(
