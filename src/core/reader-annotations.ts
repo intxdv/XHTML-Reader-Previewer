@@ -351,21 +351,34 @@ export function readerAnnotationsStyles(): string {
       gap: 0.25rem;
     }
     .annotation-icon-btn {
-      width: 24px;
-      height: 24px;
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      flex-shrink: 0;
       border: none;
-      border-radius: 4px;
+      border-radius: 6px;
       background: transparent;
       color: inherit;
-      opacity: 0.68;
+      opacity: 0.78;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+    }
+    .annotation-icon-btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: block;
     }
     .annotation-icon-btn:hover {
       opacity: 1;
       background: rgba(156, 163, 175, 0.18);
+    }
+    .annotation-icon-btn[data-ann-delete]:hover {
+      color: #f87171;
+      background: rgba(248, 113, 113, 0.14);
     }
   `;
 }
