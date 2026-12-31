@@ -4,7 +4,7 @@ import zlib from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { ArchiveReader, ArchiveSecurityError, ArchiveCorruptError, EpubCacheManager, validateEntryPath } from '../dist/archive.js';
+import { ArchiveReader, ArchiveSecurityError, ArchiveCorruptError, EpubCacheManager, validateEntryPath, extractEpubArchive } from '../dist/archive.js';
 
 // Helper to construct a minimal ZIP buffer in-memory
 function createZipBuffer(files) {
@@ -163,4 +163,52 @@ test('extension bundle contains .epub handling, progress notification, and cache
 
   // Verify cache cleanup on dispose
   assert.match(extensionBundle, /cleanupCache/);
+});
+
+test('extractEpubArchive extracts complete EPUB directory structure and validates integrity', () => {
+  const tmpTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'epub-extract-test-'));
+  const zipBuf = createZipBuffer([
+    { name: 'mimetype', data: 'application/epub+zip', method: 0 },
+    { name: 'META-INF/container.xml', data: '<container><rootfile full-path="OEBPS/package.opf"/></container>', method: 8 },
+    { name: 'OEBPS/package.opf', data: '<package><metadata><dc:title>Alice</dc:title></metadata></package>', method: 8 },
+    { name: 'OEBPS/ch_1.xhtml', data: '<html><body><p>Chapter 1</p></body></html>', method: 8 },
+    { name: 'OEBPS/images/cover.png', data: Buffer.from([0x89, 0x50, 0x4e, 0x47]), method: 0 }
+  ]);
+
+  const result = extractEpubArchive(zipBuf, tmpTarget);
+  assert.equal(result.targetDir, tmpTarget);
+  assert.equal(result.entryCount, 5);
+  assert.equal(result.hasContainer, true);
+
+  assert.equal(fs.readFileSync(path.join(tmpTarget, 'mimetype'), 'utf8'), 'application/epub+zip');
+  assert.match(fs.readFileSync(path.join(tmpTarget, 'META-INF', 'container.xml'), 'utf8'), /OEBPS\/package\.opf/);
+  assert.match(fs.readFileSync(path.join(tmpTarget, 'OEBPS', 'ch_1.xhtml'), 'utf8'), /Chapter 1/);
+  assert.ok(fs.existsSync(path.join(tmpTarget, 'OEBPS', 'images', 'cover.png')));
+
+  fs.rmSync(tmpTarget, { recursive: true, force: true });
+});
+
+test('extractEpubArchive rejects path traversal entries with ArchiveSecurityError', () => {
+  const tmpTarget = fs.mkdtempSync(path.join(os.tmpdir(), 'epub-extract-sec-'));
+  const maliciousZip = createZipBuffer([
+    { name: '../escape.txt', data: 'evil', method: 0 }
+  ]);
+
+  assert.throws(() => extractEpubArchive(maliciousZip, tmpTarget), ArchiveSecurityError);
+  fs.rmSync(tmpTarget, { recursive: true, force: true });
+});
+
+test('package.json and extension bundle register xhtmlReader.extractEpub command and explorer/context menu', () => {
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+  const cmd = pkg.contributes.commands.find(c => c.command === 'xhtmlReader.extractEpub');
+  assert.ok(cmd);
+  assert.equal(cmd.title, 'XHTML Reader: Extract EPUB to Folder...');
+
+  const ctxMenu = pkg.contributes.menus['explorer/context'].find(m => m.command === 'xhtmlReader.extractEpub');
+  assert.ok(ctxMenu);
+  assert.equal(ctxMenu.when, 'resourceExtname == .epub');
+
+  const extensionBundle = fs.readFileSync('dist/extension.js', 'utf8');
+  assert.match(extensionBundle, /registerCommand\(["']xhtmlReader\.extractEpub["']/);
+  assert.match(extensionBundle, /extractEpubArchive/);
 });
