@@ -98,10 +98,18 @@ export function readerAnnotationsStyles(): string {
       transform: scale(1.12);
       border-color: var(--popover-fg);
     }
-    .annotation-swatch[data-color="yellow"] { background: #facc15; }
-    .annotation-swatch[data-color="green"] { background: #4ade80; }
-    .annotation-swatch[data-color="blue"] { background: #60a5fa; }
-    .annotation-swatch[data-color="pink"] { background: #f472b6; }
+    .annotation-swatch[data-color="yellow"],
+    .annotation-swatch[data-ann-color="yellow"],
+    .annotation-swatch[data-note-color="yellow"] { background: #facc15; }
+    .annotation-swatch[data-color="green"],
+    .annotation-swatch[data-ann-color="green"],
+    .annotation-swatch[data-note-color="green"] { background: #4ade80; }
+    .annotation-swatch[data-color="blue"],
+    .annotation-swatch[data-ann-color="blue"],
+    .annotation-swatch[data-note-color="blue"] { background: #60a5fa; }
+    .annotation-swatch[data-color="pink"],
+    .annotation-swatch[data-ann-color="pink"],
+    .annotation-swatch[data-note-color="pink"] { background: #f472b6; }
     .annotation-swatch.active {
       border-color: var(--popover-fg);
       box-shadow: 0 0 0 2px var(--popover-bg), 0 0 0 3.5px var(--popover-fg);
