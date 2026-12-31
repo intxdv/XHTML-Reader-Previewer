@@ -1,8 +1,9 @@
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { ReaderPreferences, ReadingLocation, DEFAULT_PREFERENCES } from './state-manager';
+import { ReaderPreferences, ReadingLocation, DEFAULT_PREFERENCES, ReaderAnnotation } from './state-manager';
 import { ResourceUri } from './epub';
 import { readerNoticeStyles, readerNoticeMarkup, readerNoticeScript } from './reader-notice';
+import { readerAnnotationsStyles, readerAnnotationsMarkup, readerAnnotationsScript } from './reader-annotations';
 
 export interface ReaderTocItem {
   label: string;
@@ -39,6 +40,10 @@ export interface ReaderNavInfo {
   spineItems?: ReaderSpineNavInfo[];
   toc?: ReaderTocItem[];
   historyBackInfo?: HistoryBackInfo;
+  annotations?: ReaderAnnotation[];
+  bookAnnotations?: ReaderAnnotation[];
+  bookKey?: string;
+  chapterUri?: string;
 }
 
 const fontCssMap: Record<string, string> = {
@@ -96,6 +101,8 @@ const PHOSPHOR = {
   lockSimple: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><rect x="40" y="88" width="176" height="128" rx="8"/><path d="M88,88V56a40,40,0,0,1,80,0V88"/></svg>`,
   info: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><circle cx="128" cy="128" r="96"/><path d="M120,120a8,8,0,0,1,8,8v40a8,8,0,0,0,8,8"/><circle cx="124" cy="84" r="10" fill="currentColor" stroke="none"/></svg>`,
   warning: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><path d="M114.15,39.88,26.15,192A16,16,0,0,0,40,216H216a16,16,0,0,0,13.85-24L141.85,39.88A16,16,0,0,0,114.15,39.88Z"/><line x1="128" y1="104" x2="128" y2="144"/><circle cx="128" cy="176" r="10" fill="currentColor" stroke="none"/></svg>`,
+  notePencil: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><path d="M128,160H96V128l96-96,32,32Z"/><path d="M216,120v88a8,8,0,0,1-8,8H48a8,8,0,0,1-8-8V48a8,8,0,0,1,8-8h88"/></svg>`,
+  trash: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="14" height="14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><line x1="216" y1="56" x2="40" y2="56"/><line x1="104" y1="104" x2="104" y2="168"/><line x1="152" y1="104" x2="152" y2="168"/><path d="M200,56V208a8,8,0,0,1-8,8H64a8,8,0,0,1-8-8V56"/><path d="M168,56V40a16,16,0,0,0-16-16H104A16,16,0,0,0,88,40V56"/></svg>`,
   x: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="14" height="14" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="20" aria-hidden="true"><line x1="200" y1="56" x2="56" y2="200"/><line x1="200" y1="200" x2="56" y2="56"/></svg>`
 };
 
@@ -1179,6 +1186,7 @@ export function readerShell(
       display: none !important;
     }
     ${readerNoticeStyles()}
+    ${readerAnnotationsStyles()}
     @keyframes pillSlideIn {
       from {
         opacity: 0;
@@ -1494,6 +1502,7 @@ export function readerShell(
     </div>
 
     <div class="toolbar-right">
+      <button type="button" data-action="toggle-annotations" id="annotations-btn" class="icon-btn" aria-label="Highlights and Notes" title="Highlights &amp; Catatan (Shortcut: A)">${PHOSPHOR.notePencil}</button>
       <button type="button" data-action="toggle-inspect" id="inspect-btn" class="icon-btn" aria-label="Inspect to Source" title="Inspect / Jump to Source in Editor (Shortcut: Alt+Click on any text, or I)">${PHOSPHOR.code}</button>
       <button type="button" data-action="mode" id="mode-btn" class="icon-btn" aria-label="Reading Mode" title="Reading Mode: ${prefs.readerMode === 'paginated' ? 'Paginated (Click to switch to Continuous Scroll)' : 'Continuous Scroll (Click to switch to Paginated)'}">${prefs.readerMode === 'paginated' ? PHOSPHOR.bookOpen : PHOSPHOR.arrowsOutLineVertical}</button>
       <button type="button" data-action="toggle-settings" id="settings-btn" class="icon-btn" aria-label="Reader menu" title="Menu & Settings (Keyboard: S)">${PHOSPHOR.dotsThreeVertical}</button>
@@ -1621,6 +1630,11 @@ export function readerShell(
     lock: PHOSPHOR.lockSimple,
     warning: PHOSPHOR.warning,
     error: PHOSPHOR.warning,
+    close: PHOSPHOR.x
+  })}
+  ${readerAnnotationsMarkup({
+    notePencil: PHOSPHOR.notePencil,
+    trash: PHOSPHOR.trash,
     close: PHOSPHOR.x
   })}
 
@@ -2523,6 +2537,9 @@ export function readerShell(
       if (action === 'toggle-inspect') {
         toggleInspectMode();
       }
+      if (action === 'toggle-annotations') {
+        toggleAnnotationsDrawer();
+      }
       if (action === 'toggle-settings') {
         toggleSettings();
       }
@@ -2729,7 +2746,7 @@ export function readerShell(
     document.addEventListener('click', (event) => {
       const isInspectActive = document.body.classList.contains('inspect-mode');
       if (event.altKey || isInspectActive) {
-        if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover, #reader-notice')) {
+        if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover, #reader-notice, #annotation-tooltip, #annotation-note-popover, #annotations-drawer, #annotations-backdrop')) {
           return;
         }
         event.preventDefault();
@@ -2740,7 +2757,7 @@ export function readerShell(
 
     // Reading area click to toggle toolbar
     document.addEventListener('click', (event) => {
-      if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover, .page-nav-arrow, .overscroll-cue')) {
+      if (event.target.closest('#toolbar, #settings-popover, #toc-sidebar, #toc-backdrop, .footnote-popover, .page-nav-arrow, .overscroll-cue, #annotation-tooltip, #annotation-note-popover, #annotations-drawer, #annotations-backdrop')) {
         return;
       }
       if (event.target.closest('a, button, input, textarea, select, [role="button"]')) {
@@ -2905,6 +2922,17 @@ export function readerShell(
       error: PHOSPHOR.warning,
       close: PHOSPHOR.x
     })}
+    ${readerAnnotationsScript({
+      chapterUri: navInfo?.chapterUri || (typeof source === 'string' ? source : source.path),
+      chapterTitle: navInfo?.currentFileName || '',
+      bookKey: navInfo?.bookKey || (typeof source === 'string' ? source : source.path),
+      chapterAnnotations: navInfo?.annotations || [],
+      bookAnnotations: navInfo?.bookAnnotations || []
+    }, {
+      notePencil: PHOSPHOR.notePencil,
+      trash: PHOSPHOR.trash,
+      close: PHOSPHOR.x
+    })}
 
     // Message receiver from Extension Host
     window.addEventListener('message', (event) => {
@@ -2960,6 +2988,11 @@ export function readerShell(
     // Keyboard shortcuts
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
+        if (isAnnotationsUiOpen()) {
+          closeAnnotationPopovers();
+          toggleAnnotationsDrawer(false);
+          return;
+        }
         if (document.body.classList.contains('inspect-mode')) {
           toggleInspectMode(false);
           return;
@@ -2973,6 +3006,11 @@ export function readerShell(
           return;
         }
         hidePopover();
+      }
+      if (event.key === 'a' || event.key === 'A') {
+        if (document.activeElement !== tocSearch && (!document.activeElement || !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName))) {
+          toggleAnnotationsDrawer();
+        }
       }
       if (event.key === 'i' || event.key === 'I') {
         if (document.activeElement !== tocSearch && (!document.activeElement || !['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName))) {

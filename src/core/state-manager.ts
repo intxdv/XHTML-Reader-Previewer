@@ -24,6 +24,28 @@ export interface HistoryLocation {
   isPaginated?: boolean;
 }
 
+export type AnnotationColor = 'yellow' | 'green' | 'blue' | 'pink';
+
+export interface AnnotationRangeSelector {
+  exact: string;
+  prefix?: string;
+  suffix?: string;
+  startOffset?: number;
+  endOffset?: number;
+}
+
+export interface ReaderAnnotation {
+  id: string;
+  bookKey?: string;
+  chapterUri: string;
+  chapterTitle?: string;
+  rangeSelector: AnnotationRangeSelector;
+  color: AnnotationColor;
+  noteText?: string;
+  createdAt: number;
+  updatedAt?: number;
+}
+
 export class NavigationHistory {
   private backStack: HistoryLocation[] = [];
   private forwardStack: HistoryLocation[] = [];
@@ -185,7 +207,9 @@ export const DEFAULT_PREFERENCES: ReaderPreferences = {
 
 const PREFERENCES_KEY = 'xhtmlReader.preferences';
 const LOCATIONS_KEY = 'xhtmlReader.locations';
+const ANNOTATIONS_KEY = 'xhtmlReader.annotations';
 const MAX_SAVED_LOCATIONS = 200;
+const VALID_ANNOTATION_COLORS = new Set<AnnotationColor>(['yellow', 'green', 'blue', 'pink']);
 
 export class StateManager {
   constructor(private readonly storage: MementoLike) {}
@@ -231,5 +255,86 @@ export class StateManager {
     }
 
     await this.storage.update(LOCATIONS_KEY, locations);
+  }
+
+  getAnnotations(chapterUri: string): ReaderAnnotation[] {
+    const all = this.storage.get<Record<string, ReaderAnnotation[]>>(ANNOTATIONS_KEY, {});
+    const list = all[chapterUri];
+    return Array.isArray(list) ? list : [];
+  }
+
+  getAllAnnotations(bookKey?: string): ReaderAnnotation[] {
+    const all = this.storage.get<Record<string, ReaderAnnotation[]>>(ANNOTATIONS_KEY, {});
+    const combined: ReaderAnnotation[] = [];
+    for (const entries of Object.values(all)) {
+      if (!Array.isArray(entries)) continue;
+      for (const item of entries) {
+        if (!bookKey || item.bookKey === bookKey) {
+          combined.push(item);
+        }
+      }
+    }
+    return combined.sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  async saveAnnotation(
+    input: Omit<ReaderAnnotation, 'id' | 'createdAt'> & { id?: string; createdAt?: number }
+  ): Promise<ReaderAnnotation> {
+    const all = { ...this.storage.get<Record<string, ReaderAnnotation[]>>(ANNOTATIONS_KEY, {}) };
+    const chapterList = Array.isArray(all[input.chapterUri]) ? [...all[input.chapterUri]] : [];
+    const color: AnnotationColor = VALID_ANNOTATION_COLORS.has(input.color) ? input.color : 'yellow';
+    const trimmedNote = typeof input.noteText === 'string' && input.noteText.trim().length > 0
+      ? input.noteText.trim()
+      : undefined;
+    const now = Date.now();
+
+    const existingIndex = input.id ? chapterList.findIndex((item) => item.id === input.id) : -1;
+    let saved: ReaderAnnotation;
+
+    if (existingIndex >= 0) {
+      const existing = chapterList[existingIndex];
+      saved = {
+        ...existing,
+        ...input,
+        id: existing.id,
+        color,
+        noteText: trimmedNote,
+        createdAt: existing.createdAt,
+        updatedAt: now
+      };
+      chapterList[existingIndex] = saved;
+    } else {
+      const generatedId = input.id || `ann_${now}_${Math.random().toString(36).slice(2, 8)}`;
+      saved = {
+        ...input,
+        id: generatedId,
+        color,
+        noteText: trimmedNote,
+        createdAt: input.createdAt ?? now
+      };
+      chapterList.push(saved);
+    }
+
+    all[input.chapterUri] = chapterList;
+    await this.storage.update(ANNOTATIONS_KEY, all);
+    return saved;
+  }
+
+  async deleteAnnotation(chapterUri: string, id: string): Promise<boolean> {
+    const all = { ...this.storage.get<Record<string, ReaderAnnotation[]>>(ANNOTATIONS_KEY, {}) };
+    const chapterList = Array.isArray(all[chapterUri]) ? all[chapterUri] : [];
+    const filtered = chapterList.filter((item) => item.id !== id);
+    if (filtered.length === chapterList.length) {
+      return false;
+    }
+
+    if (filtered.length === 0) {
+      delete all[chapterUri];
+    } else {
+      all[chapterUri] = filtered;
+    }
+
+    await this.storage.update(ANNOTATIONS_KEY, all);
+    return true;
   }
 }

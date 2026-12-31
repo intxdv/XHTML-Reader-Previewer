@@ -97,3 +97,77 @@ test('readerShell bundle contains scroll debounce, preference sync, and instant 
   assert.match(extensionBundle, /data-initial-scroll-y/);
   assert.match(extensionBundle, /data-initial-anchor-id/);
 });
+
+test('StateManager saves, updates, filters by bookKey, and deletes annotations', async () => {
+  const { StateManager } = await import('../dist/state-manager.js');
+  const mockStorage = new MockMemento();
+  const manager = new StateManager(mockStorage);
+
+  const ch1 = 'file:///books/novel/OEBPS/ch_1.xhtml';
+  const ch2 = 'file:///books/novel/OEBPS/ch_2.xhtml';
+  const otherBookCh = 'file:///books/other/OEBPS/ch_1.xhtml';
+
+  const saved1 = await manager.saveAnnotation({
+    bookKey: 'file:///books/novel',
+    chapterUri: ch1,
+    chapterTitle: 'ch_1.xhtml',
+    rangeSelector: { exact: 'Three Ways to Survive', startOffset: 10, endOffset: 31 },
+    color: 'yellow',
+    noteText: '  Important title  '
+  });
+  assert.ok(saved1.id);
+  assert.equal(saved1.color, 'yellow');
+  assert.equal(saved1.noteText, 'Important title');
+
+  const saved2 = await manager.saveAnnotation({
+    bookKey: 'file:///books/novel',
+    chapterUri: ch2,
+    chapterTitle: 'ch_2.xhtml',
+    rangeSelector: { exact: 'Protagonist' },
+    color: 'invalid-color'
+  });
+  assert.equal(saved2.color, 'yellow'); // fallback
+
+  await manager.saveAnnotation({
+    bookKey: 'file:///books/other',
+    chapterUri: otherBookCh,
+    rangeSelector: { exact: 'Other book quote' },
+    color: 'blue'
+  });
+
+  // Update existing annotation
+  const updated1 = await manager.saveAnnotation({
+    id: saved1.id,
+    bookKey: 'file:///books/novel',
+    chapterUri: ch1,
+    rangeSelector: saved1.rangeSelector,
+    color: 'pink',
+    noteText: 'Updated note'
+  });
+  assert.equal(updated1.id, saved1.id);
+  assert.equal(updated1.color, 'pink');
+  assert.equal(updated1.noteText, 'Updated note');
+  assert.ok(typeof updated1.updatedAt === 'number');
+
+  assert.equal(manager.getAnnotations(ch1).length, 1);
+  assert.equal(manager.getAllAnnotations('file:///books/novel').length, 2);
+  assert.equal(manager.getAllAnnotations().length, 3);
+
+  const deleted = await manager.deleteAnnotation(ch1, saved1.id);
+  assert.equal(deleted, true);
+  assert.equal(manager.getAnnotations(ch1).length, 0);
+  assert.equal(manager.getAllAnnotations('file:///books/novel').length, 1);
+});
+
+test('extension and sidecar bundles include reader annotations UI and IPC handlers', () => {
+  const extensionBundle = fs.readFileSync('dist/extension.js', 'utf8');
+  const sidecarBundle = fs.readFileSync('dist/sidecar-server.cjs', 'utf8');
+
+  for (const bundle of [extensionBundle, sidecarBundle]) {
+    assert.match(bundle, /saveAnnotation/);
+    assert.match(bundle, /deleteAnnotation/);
+    assert.match(bundle, /reader-highlight/);
+    assert.match(bundle, /annotation-tooltip/);
+    assert.match(bundle, /annotations-drawer/);
+  }
+});
