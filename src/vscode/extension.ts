@@ -12,7 +12,7 @@ function asVsCodeUri(uri: ResourceUri | vscode.Uri): vscode.Uri {
   }
   return vscode.Uri.file(uri.fsPath || uri.path);
 }
-import { StateManager, ReaderPreferences, NavigationHistory, ReadingLocation } from '../core/state-manager';
+import { StateManager, ReaderPreferences, NavigationHistory, ReadingLocation, ReaderAnnotation } from '../core/state-manager';
 import { EpubCacheManager, ArchiveSecurityError, ArchiveCorruptError, extractEpubArchive, ExtractEpubResult } from '../core/archive';
 
 const supportedExtensions = new Set(['.xhtml', '.html', '.htm', '.epub']);
@@ -407,6 +407,9 @@ async function attachReaderToWebview(
         scrollRatio: peek.scrollRatio
       } : undefined;
 
+      const bookKey = (epubPackage ? asVsCodeUri(epubPackage.containerRoot) : currentSource).toString();
+      const chapterUriStr = currentSource.toString();
+
       const navInfo: ReaderNavInfo = {
         hasPrev: spineIndex > 0,
         hasNext: spineIndex >= 0 && spineIndex < (epubPackage?.spine.length ?? 0) - 1,
@@ -419,7 +422,11 @@ async function attachReaderToWebview(
         isArchive: Boolean(archiveCacheDir || ext === '.epub'),
         spineItems,
         toc: tocWithActive,
-        historyBackInfo
+        historyBackInfo,
+        annotations: stateManager?.getAnnotations(chapterUriStr) ?? [],
+        bookAnnotations: stateManager?.getAllAnnotations(bookKey) ?? [],
+        bookKey,
+        chapterUri: chapterUriStr
       };
 
       panel.title = getPanelTitle(currentSource, epubPackage);
@@ -610,6 +617,25 @@ async function attachReaderToWebview(
 
     if (isExtractEpubMessage(message)) {
       void extractEpubToFolder(source, stateManager, cacheManager);
+      return;
+    }
+
+    if (isSaveAnnotationMessage(message)) {
+      void stateManager?.saveAnnotation(message.annotation);
+      return;
+    }
+
+    if (isDeleteAnnotationMessage(message)) {
+      void stateManager?.deleteAnnotation(message.chapterUri, message.id);
+      return;
+    }
+
+    if (isJumpToAnnotationMessage(message)) {
+      if (message.chapterUri && message.chapterUri !== currentSource.toString()) {
+        currentSource = vscode.Uri.parse(message.chapterUri);
+        pendingFragment = undefined;
+        void render(true, false);
+      }
       return;
     }
 
@@ -804,6 +830,40 @@ function isExtractEpubMessage(message: unknown): message is { type: 'extractEpub
   return typeof message === 'object'
     && message !== null
     && (message as { type?: unknown }).type === 'extractEpub';
+}
+
+function isSaveAnnotationMessage(message: unknown): message is {
+  type: 'saveAnnotation';
+  annotation: Omit<ReaderAnnotation, 'id' | 'createdAt'> & { id?: string; createdAt?: number };
+} {
+  return typeof message === 'object'
+    && message !== null
+    && (message as { type?: unknown }).type === 'saveAnnotation'
+    && typeof (message as { annotation?: unknown }).annotation === 'object'
+    && (message as { annotation?: unknown }).annotation !== null;
+}
+
+function isDeleteAnnotationMessage(message: unknown): message is {
+  type: 'deleteAnnotation';
+  chapterUri: string;
+  id: string;
+} {
+  return typeof message === 'object'
+    && message !== null
+    && (message as { type?: unknown }).type === 'deleteAnnotation'
+    && typeof (message as { chapterUri?: unknown }).chapterUri === 'string'
+    && typeof (message as { id?: unknown }).id === 'string';
+}
+
+function isJumpToAnnotationMessage(message: unknown): message is {
+  type: 'jumpToAnnotation';
+  chapterUri: string;
+  annotationId: string;
+} {
+  return typeof message === 'object'
+    && message !== null
+    && (message as { type?: unknown }).type === 'jumpToAnnotation'
+    && typeof (message as { chapterUri?: unknown }).chapterUri === 'string';
 }
 
 function resolveChapterLink(

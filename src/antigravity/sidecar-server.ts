@@ -599,6 +599,10 @@ export class SidecarServer {
           scrollY: msg.scrollY,
           anchorId: msg.anchorId
         });
+      } else if (msg.type === 'saveAnnotation' && msg.annotation) {
+        await this.stateManager.saveAnnotation(msg.annotation);
+      } else if (msg.type === 'deleteAnnotation' && msg.chapterUri && msg.id) {
+        await this.stateManager.deleteAnnotation(msg.chapterUri, msg.id);
       } else if (msg.type === 'requestFootnote') {
         await this.handleFootnoteRequest(msg, loadedBook);
       } else if (msg.type === 'jumpToSource') {
@@ -1939,6 +1943,7 @@ export class SidecarServer {
         active: t.href.includes(path.basename(loadedBook.currentChapterPath))
       }));
 
+      const bookKey = loadedBook.bookRootDir || loadedBook.currentChapterPath;
       const navInfo: ReaderNavInfo = {
         hasPrev: loadedBook.isEpub ? loadedBook.currentSpineIndex > 0 : false,
         hasNext: loadedBook.isEpub
@@ -1949,7 +1954,11 @@ export class SidecarServer {
         totalChapters: loadedBook.epubPackage?.spine.length ?? 1,
         currentFileName: path.basename(loadedBook.currentChapterPath),
         isLinear: true,
-        toc: tocItems
+        toc: tocItems,
+        annotations: this.stateManager.getAnnotations(loadedBook.currentChapterPath),
+        bookAnnotations: this.stateManager.getAllAnnotations(bookKey),
+        bookKey,
+        chapterUri: loadedBook.currentChapterPath
       };
 
       if (loadedBook.epubPackage) {
