@@ -211,4 +211,8 @@ test('package.json and extension bundle register xhtmlReader.extractEpub command
   const extensionBundle = fs.readFileSync('dist/extension.js', 'utf8');
   assert.match(extensionBundle, /registerCommand\(["']xhtmlReader\.extractEpub["']/);
   assert.match(extensionBundle, /extractEpubArchive/);
+  assert.match(extensionBundle, /dotsThreeVertical|cx="128" cy="60" r="14"/);
+  assert.match(extensionBundle, /data-action="extract-epub"/);
+  assert.match(extensionBundle, /id="extract-epub-btn"/);
+  assert.match(extensionBundle, /isExtractEpubMessage/);
 });
