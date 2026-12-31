@@ -126,7 +126,7 @@ test('readerShell contains ultra-compact single-row toolbar with settings popove
   assert.match(extensionBundle, /id=["']next-btn["']/);
 
   // Verify settings popover content and pills
-  assert.match(extensionBundle, /Reading Settings/);
+  assert.match(extensionBundle, /Reader Menu/);
   assert.match(extensionBundle, /mode-choice/);
   assert.match(extensionBundle, /theme-choice/);
   assert.match(extensionBundle, /font-choice/);

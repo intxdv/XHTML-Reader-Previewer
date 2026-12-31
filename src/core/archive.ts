@@ -249,3 +249,19 @@ export class EpubCacheManager {
     }
   }
 }
+
+export interface ExtractEpubResult {
+  targetDir: string;
+  entryCount: number;
+  hasContainer: boolean;
+}
+
+export function extractEpubArchive(buffer: Buffer, targetDir: string): ExtractEpubResult {
+  const reader = new ArchiveReader(buffer);
+  reader.extractAll(targetDir);
+  return {
+    targetDir,
+    entryCount: reader.entries.size,
+    hasContainer: reader.hasEntry('META-INF/container.xml')
+  };
+}

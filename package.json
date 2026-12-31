@@ -45,6 +45,10 @@
       {
         "command": "xhtmlReader.openSplitPreview",
         "title": "XHTML Reader: Open Split Preview"
+      },
+      {
+        "command": "xhtmlReader.extractEpub",
+        "title": "XHTML Reader: Extract EPUB to Folder..."
       }
     ],
     "menus": {
@@ -58,6 +62,11 @@
           "command": "xhtmlReader.openSplitPreview",
           "when": "resourceExtname == .xhtml || resourceExtname == .html || resourceExtname == .htm || resourceExtname == .epub",
           "group": "navigation@1"
+        },
+        {
+          "command": "xhtmlReader.extractEpub",
+          "when": "resourceExtname == .epub",
+          "group": "navigation@2"
         }
       ],
       "editor/title": [

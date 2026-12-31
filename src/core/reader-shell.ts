@@ -35,6 +35,7 @@ export interface ReaderNavInfo {
   totalChapters?: number;
   currentFileName?: string;
   isLinear?: boolean;
+  isArchive?: boolean;
   spineItems?: ReaderSpineNavInfo[];
   toc?: ReaderTocItem[];
   historyBackInfo?: HistoryBackInfo;
@@ -85,6 +86,8 @@ const PHOSPHOR = {
   arrowsOutLineVertical: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><polyline points="104 32 128 8 152 32"/><line x1="128" y1="8" x2="128" y2="248"/><polyline points="152 224 128 248 104 224"/><line x1="40" y1="128" x2="216" y2="128"/></svg>`,
   slidersHorizontal: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><line x1="40" y1="64" x2="216" y2="64"/><line x1="40" y1="128" x2="216" y2="128"/><line x1="40" y1="192" x2="216" y2="192"/><line x1="96" y1="32" x2="96" y2="96"/><line x1="160" y1="96" x2="160" y2="160"/><line x1="104" y1="160" x2="104" y2="224"/></svg>`,
   dotsThree: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M144,128a16,16,0,1,1-16-16A16,16,0,0,1,144,128ZM60,112a16,16,0,1,0,16,16A16,16,0,0,0,60,112Zm136,0a16,16,0,1,0,16,16A16,16,0,0,0,196,112Z"/></svg>`,
+  dotsThreeVertical: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="128" cy="60" r="14"/><circle cx="128" cy="128" r="14"/><circle cx="128" cy="196" r="14"/></svg>`,
+  folderExtract: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="18" aria-hidden="true"><path d="M32,80V56a8,8,0,0,1,8-8H92.69a8,8,0,0,1,5.65,2.34L128,80"/><path d="M216,208H40a8,8,0,0,1-8-8V80H216a8,8,0,0,1,8,8V200A8,8,0,0,1,216,208Z"/><line x1="128" y1="116" x2="128" y2="172"/><polyline points="104 148 128 172 152 148"/></svg>`,
   listNumbers: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM44,56H36a8,8,0,0,0,0,16h8V96a8,8,0,0,0,16,0V48a8,8,0,0,0-8-8A8.09,8.09,0,0,0,44,56ZM52,148H44V140a8,8,0,0,0-16,0v16a8,8,0,0,0,8,8h16v8H28a8,8,0,0,0,0,16H52a8,8,0,0,0,8-8V156A8,8,0,0,0,52,148Zm0,48H36a8,8,0,0,0,0,16H52v8H36a8,8,0,0,0,0,16H52a8,8,0,0,0,8-8V204A8,8,0,0,0,52,196Z"/></svg>`,
   bookmarkSimple: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M184,32H72A16,16,0,0,0,56,48V224a8,8,0,0,0,12.24,6.78L128,193.43l59.76,37.35A8,8,0,0,0,200,224V48A16,16,0,0,0,184,32Zm0,177.57-51.76-32.35a8,8,0,0,0-8.48,0L72,209.57V48H184Z"/></svg>`,
   arrowUUpLeft: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="15" height="15" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="20" aria-hidden="true"><polyline points="80 56 32 104 80 152"/><path d="M224,200a96,96,0,0,0-96-96H32"/></svg>`,
@@ -891,11 +894,41 @@ export function readerShell(
     }
     .settings-label {
       display: block;
-      font-size: 0.76rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      opacity: 0.65;
+      font-size: 0.75rem;
+      font-weight: 500;
+      opacity: 0.7;
       margin-bottom: 0.3rem;
+    }
+    .settings-divider {
+      height: 1px;
+      background: var(--popover-border);
+      opacity: 0.55;
+      margin: 0.75rem 0 0.65rem;
+    }
+    .settings-action-btn {
+      width: 100%;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.45rem 0.6rem;
+      border: 1px solid var(--popover-border);
+      border-radius: 6px;
+      background: transparent;
+      color: var(--popover-fg);
+      font-family: inherit;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .settings-action-btn:hover {
+      background: rgba(156, 163, 175, 0.14);
+    }
+    .settings-action-btn:focus-visible {
+      outline: 2px solid var(--reader-link);
+      outline-offset: 1px;
     }
     .settings-pill-group {
       display: flex;
@@ -1463,7 +1496,7 @@ export function readerShell(
     <div class="toolbar-right">
       <button type="button" data-action="toggle-inspect" id="inspect-btn" class="icon-btn" aria-label="Inspect to Source" title="Inspect / Jump to Source in Editor (Shortcut: Alt+Click on any text, or I)">${PHOSPHOR.code}</button>
       <button type="button" data-action="mode" id="mode-btn" class="icon-btn" aria-label="Reading Mode" title="Reading Mode: ${prefs.readerMode === 'paginated' ? 'Paginated (Click to switch to Continuous Scroll)' : 'Continuous Scroll (Click to switch to Paginated)'}">${prefs.readerMode === 'paginated' ? PHOSPHOR.bookOpen : PHOSPHOR.arrowsOutLineVertical}</button>
-      <button type="button" data-action="toggle-settings" id="settings-btn" class="icon-btn" aria-label="Reader settings" title="Settings (Keyboard: S)">${PHOSPHOR.slidersHorizontal}</button>
+      <button type="button" data-action="toggle-settings" id="settings-btn" class="icon-btn" aria-label="Reader menu" title="Menu & Settings (Keyboard: S)">${PHOSPHOR.dotsThreeVertical}</button>
     </div>
 
     <div id="progress-track" aria-hidden="true">
@@ -1471,10 +1504,10 @@ export function readerShell(
     </div>
   </header>
 
-  <div id="settings-popover" class="settings-popover" role="dialog" aria-modal="false" aria-label="Reading Settings" hidden>
+  <div id="settings-popover" class="settings-popover" role="dialog" aria-modal="false" aria-label="Reader Menu" hidden>
     <div class="settings-popover-header">
-      <span class="settings-popover-title">Reading Settings</span>
-      <button type="button" data-action="close-settings" class="settings-close-btn" aria-label="Close settings">${PHOSPHOR.x}</button>
+      <span class="settings-popover-title">Reader Menu</span>
+      <button type="button" data-action="close-settings" class="settings-close-btn" aria-label="Close menu">${PHOSPHOR.x}</button>
     </div>
 
     <div class="settings-row">
@@ -1528,7 +1561,15 @@ export function readerShell(
         <button type="button" data-action="width-choice" data-width="normal" id="width-btn" class="pill-btn width-choice-btn${prefs.readerWidth === 'normal' ? ' active' : ''}">Normal</button>
         <button type="button" data-action="width-choice" data-width="wide" class="pill-btn width-choice-btn${prefs.readerWidth === 'wide' ? ' active' : ''}">Wide</button>
       </div>
-    </div>
+    </div>${navInfo?.isArchive ? `
+    <div class="settings-divider" aria-hidden="true"></div>
+    <div class="settings-row">
+      <span class="settings-label">Archive</span>
+      <button type="button" data-action="extract-epub" id="extract-epub-btn" class="settings-action-btn" title="Ekstrak arsip .epub ini ke folder workspace">
+        ${PHOSPHOR.folderExtract}
+        <span>Extract EPUB to Folder...</span>
+      </button>
+    </div>` : ''}
   </div>
 
   ${sidebarHtml}
@@ -2566,6 +2607,12 @@ export function readerShell(
         if (action === 'mode-choice') {
           const targetMode = button.dataset.mode;
           toggleMode(targetMode);
+          return;
+        }
+
+        if (action === 'extract-epub') {
+          toggleSettings(false);
+          vscode.postMessage({ type: 'extractEpub' });
           return;
         }
 

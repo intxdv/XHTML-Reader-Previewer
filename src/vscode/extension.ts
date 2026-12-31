@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import * as fs from 'node:fs';
 import { sanitizeXhtml, extractElementById, findSourceLocation } from '../core/xhtml';
 import { readerShell, ReaderNavInfo } from '../core/reader-shell';
 import { locateEpubContainer, parseContainerXml, parseOpfXml, loadEpubToc, EpubPackage, ResourceUri } from '../core/epub';
@@ -12,7 +13,7 @@ function asVsCodeUri(uri: ResourceUri | vscode.Uri): vscode.Uri {
   return vscode.Uri.file(uri.fsPath || uri.path);
 }
 import { StateManager, ReaderPreferences, NavigationHistory, ReadingLocation } from '../core/state-manager';
-import { EpubCacheManager, ArchiveSecurityError, ArchiveCorruptError } from '../core/archive';
+import { EpubCacheManager, ArchiveSecurityError, ArchiveCorruptError, extractEpubArchive, ExtractEpubResult } from '../core/archive';
 
 const supportedExtensions = new Set(['.xhtml', '.html', '.htm', '.epub']);
 const resourceAttributes = /(<(?:img|source|video|audio|link)\b[^>]*?\b(?:src|href)\s*=\s*)(["'])([^"']+)\2/gi;
@@ -28,6 +29,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('xhtmlReader.openPreview', (uri?: vscode.Uri) => openPreview(uri, vscode.ViewColumn.Active, stateManager, cacheManager)),
     vscode.commands.registerCommand('xhtmlReader.openSplitPreview', (uri?: vscode.Uri) => openPreview(uri, vscode.ViewColumn.Beside, stateManager, cacheManager)),
+    vscode.commands.registerCommand('xhtmlReader.extractEpub', (uri?: vscode.Uri) => extractEpubToFolder(uri, stateManager, cacheManager)),
     vscode.window.registerCustomEditorProvider(
       EpubCustomEditorProvider.viewType,
       new EpubCustomEditorProvider(stateManager, cacheManager),
@@ -133,6 +135,136 @@ async function openPreview(
 
   if (stateManager && cacheManager) {
     await attachReaderToWebview(panel, source, stateManager, cacheManager);
+  }
+}
+
+async function extractEpubToFolder(
+  uri: vscode.Uri | undefined,
+  stateManager: StateManager,
+  cacheManager: EpubCacheManager
+): Promise<void> {
+  let source = uri ?? getActiveFileUri();
+
+  if (!source || extensionOf(source) !== '.epub') {
+    const selected = await vscode.window.showOpenDialog({
+      canSelectFiles: true,
+      canSelectFolders: false,
+      canSelectMany: false,
+      title: 'Select EPUB Archive to Extract',
+      openLabel: 'Select EPUB',
+      filters: {
+        'EPUB Archives': ['epub']
+      }
+    });
+
+    if (selected && selected[0]) {
+      source = selected[0];
+    } else {
+      return;
+    }
+  }
+
+  if (extensionOf(source) !== '.epub') {
+    void vscode.window.showErrorMessage('Berkas yang dipilih bukan arsip .epub.');
+    return;
+  }
+
+  try {
+    await vscode.workspace.fs.stat(source);
+  } catch {
+    void vscode.window.showErrorMessage(`Berkas EPUB tidak ditemukan: ${source.fsPath}`);
+    return;
+  }
+
+  const folderName = path.basename(source.fsPath, path.extname(source.fsPath)) || 'extracted-epub';
+  const destination = await vscode.window.showOpenDialog({
+    canSelectFiles: false,
+    canSelectFolders: true,
+    canSelectMany: false,
+    defaultUri: parentUri(source),
+    title: `Select Destination Folder for "${folderName}"`,
+    openLabel: 'Extract Here'
+  });
+
+  if (!destination || !destination[0]) {
+    return;
+  }
+
+  const targetDir = path.join(destination[0].fsPath, folderName);
+  if (fs.existsSync(targetDir) && fs.readdirSync(targetDir).length > 0) {
+    const confirm = await vscode.window.showWarningMessage(
+      `Folder "${folderName}" sudah ada dan tidak kosong. Timpa isi folder tersebut?`,
+      { modal: true },
+      'Timpa'
+    );
+    if (confirm !== 'Timpa') {
+      return;
+    }
+  }
+
+  let extractResult: ExtractEpubResult | undefined;
+  try {
+    await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title: `Extracting ${folderName}.epub...`,
+        cancellable: false
+      },
+      async (progress) => {
+        progress.report({ message: 'Validating and extracting EPUB entries...' });
+        const bytes = await vscode.workspace.fs.readFile(source);
+        extractResult = extractEpubArchive(Buffer.from(bytes), targetDir);
+      }
+    );
+  } catch (error) {
+    const msg = error instanceof ArchiveSecurityError || error instanceof ArchiveCorruptError
+      ? error.message
+      : error instanceof Error ? error.message : String(error);
+    void vscode.window.showErrorMessage(`Gagal mengekstrak EPUB: ${msg}`);
+    return;
+  }
+
+  if (!extractResult) {
+    return;
+  }
+
+  const action = await vscode.window.showInformationMessage(
+    `EPUB berhasil diekstrak ke "${folderName}" (${extractResult.entryCount} berkas).`,
+    'Preview Proyek',
+    'Buka Folder'
+  );
+
+  if (action === 'Preview Proyek') {
+    const targetUri = vscode.Uri.file(targetDir);
+    const containerUri = vscode.Uri.joinPath(targetUri, 'META-INF', 'container.xml');
+    try {
+      const containerBytes = await vscode.workspace.fs.readFile(containerUri);
+      const containerXml = new TextDecoder('utf-8').decode(containerBytes);
+      const opfRelPath = parseContainerXml(containerXml);
+      if (opfRelPath) {
+        const opfUri = vscode.Uri.joinPath(targetUri, ...opfRelPath.split('/').filter(Boolean));
+        const opfBytes = await vscode.workspace.fs.readFile(opfUri);
+        const opfXml = new TextDecoder('utf-8').decode(opfBytes);
+        const pkg = parseOpfXml(opfXml, opfUri, targetUri);
+        if (pkg.spine.length > 0) {
+          await openPreview(asVsCodeUri(pkg.spine[0].uri), vscode.ViewColumn.Beside, stateManager, cacheManager);
+          return;
+        }
+      }
+      void vscode.window.showWarningMessage('Struktur EPUB tidak memiliki bab spine yang dapat dipratinjau.');
+    } catch {
+      void vscode.window.showWarningMessage('Berkas META-INF/container.xml atau OPF tidak ditemukan di folder hasil ekstrak.');
+    }
+    return;
+  }
+
+  if (action === 'Buka Folder') {
+    const targetUri = vscode.Uri.file(targetDir);
+    if (vscode.workspace.getWorkspaceFolder(targetUri)) {
+      await vscode.commands.executeCommand('revealInExplorer', targetUri);
+    } else {
+      await vscode.commands.executeCommand('vscode.openFolder', targetUri, { forceNewWindow: true });
+    }
   }
 }
 
@@ -284,6 +416,7 @@ async function attachReaderToWebview(
         totalChapters: epubPackage?.spine.length,
         currentFileName,
         isLinear,
+        isArchive: Boolean(archiveCacheDir || ext === '.epub'),
         spineItems,
         toc: tocWithActive,
         historyBackInfo
@@ -475,6 +608,11 @@ async function attachReaderToWebview(
       return;
     }
 
+    if (isExtractEpubMessage(message)) {
+      void extractEpubToFolder(source, stateManager, cacheManager);
+      return;
+    }
+
     if (isJumpToSourceMessage(message)) {
       if (archiveCacheDir || ext === '.epub') {
         const noticeTitle = 'Arsip .epub bersifat read-only';
@@ -660,6 +798,12 @@ function isJumpToSourceMessage(message: unknown): message is JumpToSourceMessage
   return typeof message === 'object'
     && message !== null
     && ((message as { type?: unknown }).type === 'jumpToSource' || (message as { command?: unknown }).command === 'jumpToSource');
+}
+
+function isExtractEpubMessage(message: unknown): message is { type: 'extractEpub' } {
+  return typeof message === 'object'
+    && message !== null
+    && (message as { type?: unknown }).type === 'extractEpub';
 }
 
 function resolveChapterLink(
