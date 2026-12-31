@@ -49,6 +49,8 @@ Download `xhtml-reader-previewer-0.2.2.vsix` from the GitHub Release assets, the
 ```bash
 code --install-extension xhtml-reader-previewer-0.2.2.vsix
 ```
+- **File**: `xhtml-reader-previewer-0.2.2.vsix` (117.8 KB)
+- **SHA-256**: `41205dad30b7045f9980dc35bd81d99fcfcceaa1cad7f860b733d2c31024821e`
 
 ### Option 3: Google Antigravity 2.0 Plugin
 Deploy to your local Antigravity installation:
